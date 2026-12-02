@@ -133,7 +133,7 @@ class HouseController:
             LOGGER,
             cooldown=SEND_DEBOUNCE,
             immediate=False,
-            function=self.async_send,
+            function=self._async_send_changes,
         )
 
     @property
@@ -221,11 +221,16 @@ class HouseController:
         for listener in list(self._listeners):
             listener()
 
-    async def async_send(self) -> None:
+    async def _async_send_changes(self) -> None:
+        await self.async_send(full=False)
+
+    async def async_send(self, full: bool = True) -> None:
         """Send the current grid power to the output."""
         async with self._send_lock:
             try:
-                await self._output.async_write(self.snapshot.grid, self.voltage)
+                await self._output.async_write(
+                    self.snapshot.grid, self.voltage, full=full
+                )
             except SimulatorError as err:
                 if self.last_send_ok is not False:
                     LOGGER.warning("Sending to the simulator failed: %s", err)

@@ -97,7 +97,13 @@ SMALL_CLOUD_REMAINING = (0.20, 0.40)  # share of the output that is left
 BIG_CLOUD_DURATION = (300.0, 1200.0)
 BIG_CLOUD_REMAINING = (0.15, 0.30)
 BIG_CLOUD_SHARE = 0.15  # one in seven clouds is a big one
-CLOUD_EDGE = (3.0, 8.0)  # seconds the output takes to drop and to recover
+SMALL_CLOUD_EDGE = (3.0, 8.0)  # seconds the output takes to drop and recover
+BIG_CLOUD_EDGE = (10.0, 40.0)
+# The output is never perfectly steady. A slow wave built from three sines
+# makes a clear sky shimmer a little and a cloud vary in thickness.
+TEXTURE_WAVES = ((11.0, 0.5), (37.0, 0.3), (89.0, 0.2))  # (period s, weight)
+CLEAR_SHIMMER = 0.03  # a clear sky moves between 97 % and 100 %
+CLOUD_TEXTURE = 0.30  # what is left under a cloud varies by +/- 30 %
 # Average clear time between clouds is this many seconds divided by the
 # activity percentage: 10 minutes at 10 %, 2 minutes at 50 %, 1 minute at 100 %.
 CLOUD_GAP_AT_ONE_PERCENT = 6000.0
@@ -111,9 +117,14 @@ class CloudSimulator:
     seconds to a few minutes, big ones from five to twenty minutes.
     """
 
-    def __init__(self, rng: random.Random | None = None) -> None:
-        """Initialize without a cloud in sight."""
+    def __init__(self, rng: random.Random | None = None, texture: float = 1.0) -> None:
+        """Initialize without a cloud in sight.
+
+        `texture` scales the continuous variation; 0 gives flat plateaus.
+        """
         self._rng = rng or random.Random()
+        self.texture = texture
+        self._phases = [self._rng.uniform(0, 2 * math.pi) for _ in TEXTURE_WAVES]
         self._activity = 0.0
         # The current or next cloud: (start, end, edge seconds, remaining share).
         self._cloud: tuple[float, float, float, float] | None = None
@@ -126,7 +137,9 @@ class CloudSimulator:
         remaining = rng.uniform(
             *(BIG_CLOUD_REMAINING if big else SMALL_CLOUD_REMAINING)
         )
-        edge = min(rng.uniform(*CLOUD_EDGE), duration / 2)
+        edge = min(
+            rng.uniform(*(BIG_CLOUD_EDGE if big else SMALL_CLOUD_EDGE)), duration / 2
+        )
         self._cloud = (start, start + duration, edge, remaining)
 
     def factor(self, now: float, activity: float) -> float:
@@ -148,10 +161,20 @@ class CloudSimulator:
             # Do not wait for a cloud that was planned with the old setting.
             self._schedule(now)
         start, end, edge, remaining = self._cloud  # type: ignore[misc]
+        wave = self._wave(now) * self.texture
+        clear = 1.0 - CLEAR_SHIMMER * (1 + wave) / 2 if self.texture else 1.0
         if now < start:
-            return 1.0
+            return clear
+        remaining = min(max(remaining * (1 + CLOUD_TEXTURE * wave), 0.05), 1.0)
         depth = min((now - start) / edge, (end - now) / edge, 1.0)
-        return 1.0 - (1.0 - remaining) * depth
+        return clear * (1.0 - (1.0 - remaining) * depth)
+
+    def _wave(self, now: float) -> float:
+        """Return a slow, smooth value between -1 and 1."""
+        return sum(
+            weight * math.sin(2 * math.pi * now / period + phase)
+            for (period, weight), phase in zip(TEXTURE_WAVES, self._phases, strict=True)
+        )
 
 
 @dataclass

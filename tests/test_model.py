@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import itertools
 import math
 import random
 
@@ -121,7 +122,7 @@ class FixedRandom(random.Random):
 
 def test_cloud_passes() -> None:
     # Starts at 10 s, lasts 100 s, edges of 5.5 s, 30 % of the output remains.
-    clouds = CloudSimulator(FixedRandom())
+    clouds = CloudSimulator(FixedRandom(), texture=0)
     assert clouds.factor(0, 50) == 1
     assert clouds.factor(9.9, 50) == 1
     assert math.isclose(clouds.factor(10 + 2.75, 50), 0.65)
@@ -133,7 +134,7 @@ def test_cloud_passes() -> None:
 
 
 def test_no_clouds_without_activity() -> None:
-    clouds = CloudSimulator(FixedRandom())
+    clouds = CloudSimulator(FixedRandom(), texture=0)
     assert clouds.factor(0, 50) == 1
     # Turning the activity off also removes the cloud that is overhead.
     assert clouds.factor(60, 0) == 1
@@ -141,7 +142,7 @@ def test_no_clouds_without_activity() -> None:
 
 
 def test_changed_activity_replans_a_cloud_that_has_not_started() -> None:
-    clouds = CloudSimulator(FixedRandom())
+    clouds = CloudSimulator(FixedRandom(), texture=0)
     clouds.factor(0, 1)
     # Planned at 10 s; changing the setting at 8 s plans it again, at 18 s.
     assert clouds.factor(8, 100) == 1
@@ -152,9 +153,12 @@ def test_changed_activity_replans_a_cloud_that_has_not_started() -> None:
 def test_random_clouds_stay_within_bounds() -> None:
     clouds = CloudSimulator(random.Random(1))
     factors = [clouds.factor(second, 100) for second in range(0, 4 * 3600, 2)]
-    assert min(factors) >= 0.15
-    assert max(factors) == 1
-    clouded = sum(1 for factor in factors if factor < 1) / len(factors)
+    assert min(factors) >= 0.1
+    assert 0.99 < max(factors) <= 1
+    # The output keeps moving: hardly any two samples in a row are equal.
+    still = sum(1 for a, b in itertools.pairwise(factors) if a == b)
+    assert still < len(factors) / 100
+    clouded = sum(1 for factor in factors if factor < 0.9) / len(factors)
     assert 0.2 < clouded < 0.95
 
 
@@ -164,10 +168,20 @@ def test_variable_solar_array() -> None:
         peak_power=1000,
         mode=SolarMode.VARIABLE,
         cloud_activity=50,
-        clouds=CloudSimulator(FixedRandom()),
+        clouds=CloudSimulator(FixedRandom(), texture=0),
     )
     assert math.isclose(model.compute(now=0).solar_total, 1000)
     assert math.isclose(model.compute(now=60).solar_total, 300)
     # The general cloud cover still applies on top.
     model.solar_arrays["roof"].cloud_cover = 100
     assert math.isclose(model.compute(now=61).solar_total, 75)
+
+
+def test_texture_varies_within_bounds() -> None:
+    clouds = CloudSimulator(FixedRandom())
+    clear = [clouds.factor(second / 10, 50) for second in range(0, 99)]
+    assert all(0.97 <= factor <= 1 for factor in clear)
+    # Under the cloud (30 % left on average) the thickness varies by 30 %.
+    covered = [clouds.factor(16 + second, 50) for second in range(0, 88)]
+    assert all(0.97 * 0.21 <= factor <= 0.39 for factor in covered)
+    assert max(covered) - min(covered) > 0.05

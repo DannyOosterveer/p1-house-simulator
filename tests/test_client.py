@@ -93,6 +93,37 @@ async def test_output_converts_power_to_current(
     ]
 
 
+async def test_output_sends_only_changes_unless_full(
+    client: SimulatorClient, simulator: AiohttpClientMocker
+) -> None:
+    output = BenefactusOutput(client)
+    await output.async_write((230, 0, 0), 230)
+    simulator.mock_calls.clear()
+
+    await output.async_write((230, 0, 0), 230, full=False)
+    assert calls(simulator, "/setvalue.cmd") == []
+
+    await output.async_write((460, 0, 0), 230, full=False)
+    assert calls(simulator, "/setvalue.cmd") == [
+        {"fieldname": "electricity.current_L1", "value": "2.000"}
+    ]
+
+    # After a failure nothing is assumed about the simulator any more.
+    simulator.clear_requests()
+    simulator.get(f"{BASE}/setvalue.cmd", status=400, text="busy")
+    with pytest.raises(SimulatorResponseError):
+        await output.async_write((690, 0, 0), 230, full=False)
+    simulator.clear_requests()
+    simulator.get(f"{BASE}/setvalue.cmd", json={})
+    await output.async_write((690, 0, 0), 230, full=False)
+    assert calls(simulator, "/setvalue.cmd") == [
+        {"fieldname": "electricity.voltage_L123", "value": "230.000"},
+        {"fieldname": "electricity.current_L1", "value": "3.000"},
+        {"fieldname": "electricity.current_L2", "value": "0.000"},
+        {"fieldname": "electricity.current_L3", "value": "0.000"},
+    ]
+
+
 async def test_set_clock_and_config(
     client: SimulatorClient, simulator: AiohttpClientMocker
 ) -> None:

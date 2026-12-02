@@ -94,8 +94,9 @@ the simulator's own web page.
 - The simulator works with current and voltage, so the integration sends
   `current = power / voltage` per phase, rounded to 1 mA. A negative current
   means export.
-- Changes are collected for half a second and sent together. Everything is
-  sent again every send interval.
+- Changes are collected for half a second and sent together; only the
+  values that changed are sent. Everything is sent again every send
+  interval.
 - Solar production in *follow the sun* mode is
   `peak power × sin(sun elevation) × (1 − 0.75 × cloud cover^3.4)`, the
   Kasten & Czeplak cloud formula. Fully overcast leaves 25 %. It ignores
@@ -107,8 +108,11 @@ the simulator's own web page.
   the production left); the rest are big ones (5 to 20 minutes, 15 to 30 %
   left). The *passing clouds* slider sets how often they come: on average
   one every 10 minutes at 10 %, every 2 minutes at 50 %, every minute at
-  100 %, and never at 0 %. While a cloud arrives or leaves the values are
-  recalculated every 2 seconds.
+  100 %, and never at 0 %. Big clouds arrive and leave more slowly (10 to
+  40 seconds). The production is never perfectly steady: a clear sky moves
+  between 97 and 100 %, and what is left under a cloud varies by up to 30 %
+  as the cloud gets thicker and thinner. The values are recalculated every
+  2 seconds.
 - The simulator's clock starts at a built-in date after every restart. The
   integration sets it at start-up, when it notices the clock is off, and once
   an hour.

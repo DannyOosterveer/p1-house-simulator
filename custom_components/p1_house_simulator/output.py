@@ -9,15 +9,21 @@ from __future__ import annotations
 
 from typing import Protocol
 
-from .client import SimulatorClient
+from .client import SimulatorClient, SimulatorError
 from .model import PhasePower
 
 
 class GridOutput(Protocol):
     """Something that can present a grid power to a P1 reader."""
 
-    async def async_write(self, grid_power: PhasePower, voltage: float) -> None:
-        """Present the net grid power per phase (W, positive = import)."""
+    async def async_write(
+        self, grid_power: PhasePower, voltage: float, *, full: bool = True
+    ) -> None:
+        """Present the net grid power per phase (W, positive = import).
+
+        With `full` everything is written again, which also serves as a
+        keepalive. Without it an output may limit itself to what changed.
+        """
 
 
 def power_to_current(power: float, voltage: float) -> float:
@@ -37,12 +43,39 @@ class BenefactusOutput:
     def __init__(self, client: SimulatorClient) -> None:
         """Initialize the output."""
         self._client = client
+        # What the simulator is known to have; None after a failure.
+        self._voltage: float | None = None
+        self._currents: tuple[float, float, float] | None = None
 
-    async def async_write(self, grid_power: PhasePower, voltage: float) -> None:
-        """Send voltage and currents; this also restarts the simulator's time-out."""
-        await self._client.async_set_voltage(voltage)
-        await self._client.async_set_currents(
+    async def async_write(
+        self, grid_power: PhasePower, voltage: float, *, full: bool = True
+    ) -> None:
+        """Send voltage and currents.
+
+        A full write sends everything and restarts the simulator's time-out.
+        Otherwise only the values that changed are sent, to keep the number
+        of requests low while the power changes every few seconds.
+        """
+        currents = (
             power_to_current(grid_power[0], voltage),
             power_to_current(grid_power[1], voltage),
             power_to_current(grid_power[2], voltage),
         )
+        previous = self._currents
+        try:
+            if full or voltage != self._voltage:
+                await self._client.async_set_voltage(voltage)
+                self._voltage = voltage
+            if full or previous is None:
+                await self._client.async_set_currents(*currents)
+            else:
+                for phase in range(3):
+                    if currents[phase] != previous[phase]:
+                        await self._client.async_set_value(
+                            f"electricity.current_L{phase + 1}", currents[phase]
+                        )
+        except SimulatorError:
+            self._voltage = None
+            self._currents = None
+            raise
+        self._currents = currents

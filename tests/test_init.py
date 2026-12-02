@@ -175,8 +175,8 @@ async def test_house_three_phase(
     assert hass.states.get(entity_id(hass, "sensor", "grid_l3")).state == "-400.0"
     assert hass.states.get(entity_id(hass, "sensor", "grid")).state == "1000.0"
     # The four changes were sent as one debounced update.
+    # Only what changed is sent; the voltage is still 230 V.
     assert calls(simulator, "/setvalue.cmd") == [
-        {"fieldname": "electricity.voltage_L123", "value": "230.000"},
         {"fieldname": "electricity.current_L1", "value": "-4.348"},
         {"fieldname": "electricity.current_L2", "value": "10.435"},
         {"fieldname": "electricity.current_L3", "value": "-1.739"},
@@ -361,6 +361,7 @@ async def test_variable_clouds(
     (roof,) = entry.subentries
     array = entry.runtime_data.controller.model.solar_arrays[roof]
     array.clouds._rng = FixedRandom()
+    array.clouds.texture = 0
     array.clouds._cloud = None
 
     activity = entity_id(hass, "number", f"{roof}_solar_cloud_activity")
