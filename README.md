@@ -138,45 +138,6 @@ the simulator's own web page.
 - Tariff and gas are shown but not controlled.
 - The meter readings (kWh) of the simulator start at zero after it restarts.
 
-## Development
-
-```bash
-uv sync --group dev
-uv run pytest
-uv run ruff check . && uv run ruff format --check .
-```
-
-Translations are generated: edit `scripts/build_translations.py` and run it.
-
-The tests mock the simulator. Nothing in the test suite talks to real
-hardware.
-
----
-
-## Nederlands
-
-Deze integratie simuleert een huishouden in Home Assistant en stuurt het
-netvermogen naar een [Slimme Meter Simulator met WiFi van Benefactus](https://www.benefactus.nl/downloads/slimmemetersimulator_esp/index.htm).
-De P1-meter van bijvoorbeeld een thuisbatterij ziet daardoor een "huis" dat je
-zelf bedient: basisverbruik, apparaten als schakelaars, zonnepanelen die de zon
-volgen (desgewenst met willekeurig overtrekkende wolken) of handmatig
-instelbaar zijn, en terugkoppeling van het echte batterijvermogen.
-
-**Installeren:** open de Marketplace (voorheen HACS), kies in het menu
-*Aangepaste repository's*, voeg
-`https://github.com/DannyOosterveer/p1-house-simulator` toe als *Integratie*,
-installeer *P1 House Simulator* en herstart Home Assistant. Voeg de integratie
-daarna toe via *Instellingen → Apparaten & diensten*.
-
-**Let op:** hoort de simulator 300 seconden niets, dan valt hij terug op zijn
-standaardstroom. Standaard is dat 30 A per fase, ruim 20 kW afname, en een
-batterij gaat dan vol ontladen. Vink bij het instellen *Zet de standaardstroom
-van de simulator op 0 A* aan als er een batterij aan hangt. Die instelling
-wordt op de simulator zelf opgeslagen.
-
-Netvermogen = verbruik − zon + batterij (laden positief). Positief is afname,
-negatief is teruglevering.
-
 ## License
 
 MIT
