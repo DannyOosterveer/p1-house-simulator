@@ -185,7 +185,7 @@ async def test_appliance_subentry_single_phase(
     (created,) = entry.subentries.values()
     assert created.title == "Kettle"
     assert created.subentry_type == "appliance"
-    assert created.data == {"power": 2000, "phase": "l1"}
+    assert created.data == {"power": 2000, "profile": "steady", "phase": "l1"}
 
 
 async def test_solar_subentry_three_phase_and_reconfigure(

@@ -40,6 +40,7 @@ class ApplianceSwitch(HouseEntity, SwitchEntity, RestoreEntity):
         self._attr_extra_state_attributes = {
             "power": self._appliance.power,
             "phase": self._appliance.phase.value,
+            "profile": self._appliance.profile.value,
         }
 
     @property

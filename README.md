@@ -19,9 +19,13 @@ base load + appliances - solar + battery (charging positive) = grid power
 
 ## What you get
 
-- **Base load**: a number in watt. With three phases it is spread evenly.
+- **Standby consumption**: a minimum and a maximum in watt. The consumption
+  wanders smoothly between the two, like a house with a fridge and some
+  chargers. With three phases it is spread evenly.
 - **Appliances**: add as many as you like, each with a name, a power and a
-  phase. Each one becomes a switch.
+  phase. Each one becomes a switch. An appliance is either *constant* (a
+  kettle) or *cycling*: it heats up and then switches on and off by itself,
+  like a hob or an oven.
 - **Solar panels**: one or more arrays with a peak power (Wp), tilt,
   orientation and a phase. An array *follows the sun* (a smooth curve from
   the position of the sun at your home location, with a cloud cover slider
@@ -95,11 +99,18 @@ the simulator's own web page.
 - The simulator works with current and voltage, so the integration sends
   `current = power / voltage` per phase, rounded to 1 mA. A negative current
   means export.
+- The standby consumption follows a slow wave made of three sines (periods
+  of 17, 71 and 233 seconds) between the minimum and maximum you set. Set
+  both to the same value for a constant consumption.
+- A *cycling* appliance heats up at full power for 1 to 3 minutes after it
+  is switched on. After that it alternates between full power (15 to 60
+  seconds) and nothing (10 to 45 seconds), as a thermostat does.
+- The house is recalculated every 2 seconds.
 - Changes are collected for half a second and sent together; only the
   values that changed are sent. Everything is sent again every send
   interval.
 - Solar production in *follow the sun* mode is calculated from the position
-  of the sun at the home location set in Home Assistant, every 30 seconds.
+  of the sun at the home location set in Home Assistant.
   The direct beam weakens the more atmosphere it crosses and counts for the
   angle at which it hits the panel, so tilt and orientation matter: a roof
   facing south at 35° reaches about half its peak power at noon in late
@@ -116,8 +127,7 @@ the simulator's own web page.
   100 %, and never at 0 %. Big clouds arrive and leave more slowly (10 to
   40 seconds). The production is never perfectly steady: a clear sky moves
   between 97 and 100 %, and what is left under a cloud varies by up to 30 %
-  as the cloud gets thicker and thinner. The values are recalculated every
-  2 seconds.
+  as the cloud gets thicker and thinner.
 - The simulator's clock starts at a built-in date after every restart. The
   integration sets it at start-up, when it notices the clock is off, and once
   an hour.

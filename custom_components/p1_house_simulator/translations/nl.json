@@ -71,10 +71,12 @@
           "data": {
             "name": "Naam",
             "power": "Vermogen",
+            "profile": "Gedrag",
             "phase": "Fase"
           },
           "data_description": {
             "power": "Wat het apparaat verbruikt als het aan staat.",
+            "profile": "Constant: verbruikt zijn vermogen zolang het aan staat, zoals een waterkoker. Pendelend: warmt één tot drie minuten op en schakelt daarna vanzelf aan en uit om op temperatuur te blijven, zoals een kookplaat of oven.",
             "phase": "Wordt alleen gevraagd bij een huis met drie fasen."
           }
         },
@@ -83,10 +85,12 @@
           "data": {
             "name": "Naam",
             "power": "Vermogen",
+            "profile": "Gedrag",
             "phase": "Fase"
           },
           "data_description": {
             "power": "Wat het apparaat verbruikt als het aan staat.",
+            "profile": "Constant: verbruikt zijn vermogen zolang het aan staat, zoals een waterkoker. Pendelend: warmt één tot drie minuten op en schakelt daarna vanzelf aan en uit om op temperatuur te blijven, zoals een kookplaat of oven.",
             "phase": "Wordt alleen gevraagd bij een huis met drie fasen."
           }
         }
@@ -200,6 +204,12 @@
         "all": "Verdeeld over alle fasen"
       }
     },
+    "appliance_profile": {
+      "options": {
+        "steady": "Constant",
+        "cycling": "Pendelend aan en uit (kookplaat, oven)"
+      }
+    },
     "solar_mode": {
       "options": {
         "sun": "Volgt de zon",
@@ -216,8 +226,11 @@
   },
   "entity": {
     "number": {
-      "base_load": {
-        "name": "Basisverbruik"
+      "standby_min": {
+        "name": "Stand-byverbruik minimum"
+      },
+      "standby_max": {
+        "name": "Stand-byverbruik maximum"
       },
       "solar_manual_power": {
         "name": "{name} vermogen"

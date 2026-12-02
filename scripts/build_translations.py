@@ -151,12 +151,16 @@ STRINGS: dict[str, Any] = {
             ("Appliance", "Apparaat"),
             ("Add appliance", "Apparaat toevoegen"),
             ("Change appliance", "Apparaat wijzigen"),
-            {"power": ("Power", "Vermogen")},
+            {"power": ("Power", "Vermogen"), "profile": ("Behaviour", "Gedrag")},
             {
                 "power": (
                     "What the appliance uses while it is switched on.",
                     "Wat het apparaat verbruikt als het aan staat.",
-                )
+                ),
+                "profile": (
+                    "Constant: draws its power as long as it is on, like a kettle. Cycling: heats up for one to three minutes and then switches on and off by itself to hold its temperature, like a hob or an oven.",
+                    "Constant: verbruikt zijn vermogen zolang het aan staat, zoals een waterkoker. Pendelend: warmt één tot drie minuten op en schakelt daarna vanzelf aan en uit om op temperatuur te blijven, zoals een kookplaat of oven.",
+                ),
             },
         ),
         "solar": subentry(
@@ -223,6 +227,15 @@ STRINGS: dict[str, Any] = {
                 "all": ("Spread over all phases", "Verdeeld over alle fasen"),
             }
         },
+        "appliance_profile": {
+            "options": {
+                "steady": ("Constant", "Constant"),
+                "cycling": (
+                    "Cycling on and off (hob, oven)",
+                    "Pendelend aan en uit (kookplaat, oven)",
+                ),
+            }
+        },
         "solar_mode": {
             "options": {
                 "sun": ("Follow the sun", "Volgt de zon"),
@@ -239,7 +252,12 @@ STRINGS: dict[str, Any] = {
     },
     "entity": {
         "number": {
-            "base_load": {"name": ("Base load", "Basisverbruik")},
+            "standby_min": {
+                "name": ("Standby consumption minimum", "Stand-byverbruik minimum")
+            },
+            "standby_max": {
+                "name": ("Standby consumption maximum", "Stand-byverbruik maximum")
+            },
             "solar_manual_power": {"name": ("{name} power", "{name} vermogen")},
             "solar_cloud_cover": {"name": ("{name} cloud cover", "{name} bewolking")},
             "solar_cloud_activity": {

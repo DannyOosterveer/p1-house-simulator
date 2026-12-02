@@ -8,7 +8,12 @@ from homeassistant.const import PERCENTAGE, UnitOfPower
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from .const import DEFAULT_BASE_LOAD, DEFAULT_CLOUD_ACTIVITY, SUBENTRY_SOLAR
+from .const import (
+    DEFAULT_CLOUD_ACTIVITY,
+    DEFAULT_STANDBY_MAX,
+    DEFAULT_STANDBY_MIN,
+    SUBENTRY_SOLAR,
+)
 from .coordinator import SimulatorConfigEntry
 from .entity import HouseEntity
 from .model import SolarMode
@@ -22,7 +27,7 @@ async def async_setup_entry(
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     """Set up the number entities."""
-    async_add_entities([BaseLoadNumber(entry)])
+    async_add_entities([StandbyMinNumber(entry), StandbyMaxNumber(entry)])
     arrays = entry.runtime_data.controller.model.solar_arrays
     for subentry in entry.get_subentries_of_type(SUBENTRY_SOLAR):
         mode = arrays[subentry.subentry_id].mode
@@ -62,8 +67,8 @@ class HouseNumber(HouseEntity, RestoreNumber):
         self.async_write_ha_state()
 
 
-class BaseLoadNumber(HouseNumber):
-    """Constant consumption of the house, spread over the phases."""
+class _StandbyNumber(HouseNumber):
+    """One end of the band the standby consumption wanders in."""
 
     _attr_device_class = NumberDeviceClass.POWER
     _attr_native_unit_of_measurement = UnitOfPower.WATT
@@ -71,14 +76,30 @@ class BaseLoadNumber(HouseNumber):
     _attr_native_max_value = 25000
     _attr_native_step = 1
     _attr_mode = NumberMode.BOX
-    _attr_native_value = DEFAULT_BASE_LOAD
+
+
+class StandbyMinNumber(_StandbyNumber):
+    """Lowest standby consumption of the house."""
 
     def __init__(self, entry: SimulatorConfigEntry) -> None:
         """Initialize the entity."""
-        super().__init__(entry, "base_load")
+        super().__init__(entry, "standby_min")
+        self._attr_native_value = DEFAULT_STANDBY_MIN
 
     def _apply(self, value: float) -> None:
-        self.controller.model.base_load = value
+        self.controller.model.standby_min = value
+
+
+class StandbyMaxNumber(_StandbyNumber):
+    """Highest standby consumption of the house."""
+
+    def __init__(self, entry: SimulatorConfigEntry) -> None:
+        """Initialize the entity."""
+        super().__init__(entry, "standby_max")
+        self._attr_native_value = DEFAULT_STANDBY_MAX
+
+    def _apply(self, value: float) -> None:
+        self.controller.model.standby_max = value
 
 
 class SolarPowerNumber(HouseNumber):

@@ -26,7 +26,8 @@ DEFAULT_VOLTAGE: Final = 230
 DEFAULT_SEND_INTERVAL: Final = 30
 MIN_SEND_INTERVAL: Final = 5
 MAX_SEND_INTERVAL: Final = 240
-DEFAULT_BASE_LOAD: Final = 200.0
+DEFAULT_STANDBY_MIN: Final = 200.0
+DEFAULT_STANDBY_MAX: Final = 300.0
 
 # Subentry types
 SUBENTRY_APPLIANCE: Final = "appliance"
@@ -35,6 +36,7 @@ SUBENTRY_BATTERY: Final = "battery"
 
 # Subentry data
 CONF_POWER: Final = "power"
+CONF_PROFILE: Final = "profile"
 CONF_PHASE: Final = "phase"
 CONF_PEAK_POWER: Final = "peak_power"
 CONF_MODE: Final = "mode"
@@ -52,8 +54,7 @@ SIGN_DISCHARGING: Final = "discharging"
 # Behaviour
 POLL_INTERVAL: Final = 5  # seconds between meterdata.json reads
 SEND_DEBOUNCE: Final = 0.5  # seconds to collect changes before sending
-CLOUD_TICK: Final = 2  # seconds between recalculations while clouds pass
-SUN_TICK: Final = 30  # seconds between recalculations of the sun curve
+TICK: Final = 2  # seconds between recalculations of the house
 DEFAULT_CLOUD_ACTIVITY: Final = 50.0
 CLOCK_MAX_DRIFT: Final = 10  # seconds of drift before the clock is set again
 CLOCK_MIN_SYNC_GAP: Final = 60  # seconds between two clock corrections

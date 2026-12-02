@@ -10,8 +10,10 @@ import pytest
 
 from custom_components.p1_house_simulator.model import (
     Appliance,
+    ApplianceProfile,
     BatteryFeedback,
     CloudSimulator,
+    Cycler,
     HouseModel,
     Phase,
     SolarArray,
@@ -31,7 +33,7 @@ def test_empty_house() -> None:
 
 
 def test_single_phase_puts_everything_on_l1() -> None:
-    model = HouseModel(phases=1, base_load=300)
+    model = HouseModel(phases=1, standby_min=300, standby_max=300)
     model.appliances["kettle"] = Appliance(power=2000, phase=Phase.L3, is_on=True)
     model.solar_arrays["roof"] = SolarArray(
         peak_power=4000, phase=Phase.L2, manual_power=500
@@ -46,7 +48,7 @@ def test_single_phase_puts_everything_on_l1() -> None:
 
 
 def test_three_phases() -> None:
-    model = HouseModel(phases=3, base_load=300)
+    model = HouseModel(phases=3, standby_min=300, standby_max=300)
     model.appliances["kettle"] = Appliance(power=2000, phase=Phase.L2, is_on=True)
     model.appliances["oven"] = Appliance(power=3000, phase=Phase.ALL, is_on=True)
     model.appliances["off"] = Appliance(power=9999, phase=Phase.L1, is_on=False)
@@ -220,3 +222,46 @@ def test_texture_varies_within_bounds() -> None:
     covered = [clouds.factor(16 + second, 50) for second in range(0, 88)]
     assert all(0.97 * 0.21 <= factor <= 0.39 for factor in covered)
     assert max(covered) - min(covered) > 0.05
+
+
+def test_standby_wanders_within_its_band() -> None:
+    model = HouseModel(standby_min=250, standby_max=350)
+    values = [model.standby(second) for second in range(0, 3600, 2)]
+    assert all(250 <= value <= 350 for value in values)
+    assert max(values) - min(values) > 50
+    # Smooth: two seconds apart the difference stays small.
+    assert max(abs(b - a) for a, b in itertools.pairwise(values)) < 20
+    assert math.isclose(model.compute(now=10).consumption_total, model.standby(10))
+
+
+def test_standby_band_may_be_entered_in_either_order() -> None:
+    assert HouseModel(standby_min=300, standby_max=300).standby(123) == 300
+    swapped = HouseModel(standby_min=350, standby_max=250)
+    assert all(250 <= swapped.standby(second) <= 350 for second in range(600))
+
+
+def test_cycling_appliance() -> None:
+    # Heats up for 120 s, then 37.5 s on and 27.5 s off, starting with off.
+    hob = Appliance(
+        power=1800,
+        is_on=True,
+        profile=ApplianceProfile.CYCLING,
+        cycler=Cycler(FixedRandom()),
+    )
+    assert hob.current_power(1000) == 1800
+    assert hob.current_power(1119) == 1800
+    assert hob.current_power(1121) == 0
+    assert hob.current_power(1120 + 27.5 + 1) == 1800
+    assert hob.current_power(1120 + 27.5 + 37.5 + 1) == 0
+
+    # Switching off and on again starts with heating up.
+    hob.is_on = False
+    assert hob.current_power(1200) == 0
+    hob.is_on = True
+    assert hob.current_power(1300) == 1800
+    assert hob.current_power(1419) == 1800
+
+
+def test_steady_appliance_ignores_the_thermostat() -> None:
+    kettle = Appliance(power=2000, is_on=True)
+    assert {kettle.current_power(second) for second in range(0, 600, 5)} == {2000}

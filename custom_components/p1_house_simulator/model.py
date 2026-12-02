@@ -125,6 +125,68 @@ def _add(a: PhasePower, b: PhasePower) -> PhasePower:
     return (a[0] + b[0], a[1] + b[1], a[2] + b[2])
 
 
+class SmoothNoise:
+    """A slow, smooth, never repeating wave between -1 and 1.
+
+    It is the sum of a few sines with random phases, so it can be evaluated
+    for any moment without keeping history.
+    """
+
+    def __init__(
+        self, waves: tuple[tuple[float, float], ...], rng: random.Random | None = None
+    ) -> None:
+        """Initialize with (period in seconds, weight) per sine."""
+        rng = rng or random.Random()
+        self._waves = waves
+        self._phases = [rng.uniform(0, 2 * math.pi) for _ in waves]
+
+    def value(self, now: float) -> float:
+        """Return the wave at time `now` (seconds)."""
+        return sum(
+            weight * math.sin(2 * math.pi * now / period + phase)
+            for (period, weight), phase in zip(self._waves, self._phases, strict=True)
+        )
+
+
+class ApplianceProfile(StrEnum):
+    """How an appliance draws power while it is switched on."""
+
+    STEADY = "steady"
+    CYCLING = "cycling"  # a thermostat switches the element on and off
+
+
+# A hob or oven first heats up, then keeps its temperature in short bursts.
+CYCLE_HEAT_UP = (60.0, 180.0)  # seconds
+CYCLE_ON = (15.0, 60.0)
+CYCLE_OFF = (10.0, 45.0)
+
+
+class Cycler:
+    """Thermostat of an appliance: alternates between heating and resting."""
+
+    def __init__(self, rng: random.Random | None = None) -> None:
+        """Initialize in the switched-off state."""
+        self._rng = rng or random.Random()
+        self._heating = True
+        self._until: float | None = None
+
+    def reset(self) -> None:
+        """Forget the cycle; the next start begins with heating up."""
+        self._until = None
+
+    def is_heating(self, now: float) -> bool:
+        """Return whether the element draws power at time `now` (seconds)."""
+        if self._until is None:
+            self._heating = True
+            self._until = now + self._rng.uniform(*CYCLE_HEAT_UP)
+        while now >= self._until:
+            self._heating = not self._heating
+            self._until += self._rng.uniform(
+                *(CYCLE_ON if self._heating else CYCLE_OFF)
+            )
+        return self._heating
+
+
 @dataclass
 class Appliance:
     """A switchable load."""
@@ -132,6 +194,17 @@ class Appliance:
     power: float
     phase: Phase = Phase.L1
     is_on: bool = False
+    profile: ApplianceProfile = ApplianceProfile.STEADY
+    cycler: Cycler = field(default_factory=Cycler, repr=False)
+
+    def current_power(self, now: float = 0.0) -> float:
+        """Return what the appliance draws at time `now` (seconds)."""
+        if not self.is_on:
+            self.cycler.reset()
+            return 0.0
+        if self.profile is ApplianceProfile.CYCLING:
+            return self.power if self.cycler.is_heating(now) else 0.0
+        return self.power
 
 
 # Passing clouds: (shortest, longest) per property.
@@ -167,7 +240,7 @@ class CloudSimulator:
         """
         self._rng = rng or random.Random()
         self.texture = texture
-        self._phases = [self._rng.uniform(0, 2 * math.pi) for _ in TEXTURE_WAVES]
+        self._noise = SmoothNoise(TEXTURE_WAVES, self._rng)
         self._activity = 0.0
         # The current or next cloud: (start, end, edge seconds, remaining share).
         self._cloud: tuple[float, float, float, float] | None = None
@@ -204,20 +277,13 @@ class CloudSimulator:
             # Do not wait for a cloud that was planned with the old setting.
             self._schedule(now)
         start, end, edge, remaining = self._cloud  # type: ignore[misc]
-        wave = self._wave(now) * self.texture
+        wave = self._noise.value(now) * self.texture
         clear = 1.0 - CLEAR_SHIMMER * (1 + wave) / 2 if self.texture else 1.0
         if now < start:
             return clear
         remaining = min(max(remaining * (1 + CLOUD_TEXTURE * wave), 0.05), 1.0)
         depth = min((now - start) / edge, (end - now) / edge, 1.0)
         return clear * (1.0 - (1.0 - remaining) * depth)
-
-    def _wave(self, now: float) -> float:
-        """Return a slow, smooth value between -1 and 1."""
-        return sum(
-            weight * math.sin(2 * math.pi * now / period + phase)
-            for (period, weight), phase in zip(TEXTURE_WAVES, self._phases, strict=True)
-        )
 
 
 @dataclass
@@ -293,24 +359,40 @@ class HouseSnapshot:
         return sum(self.grid)
 
 
+# Fridge compressors, chargers and the like: fast ripple on slower swings.
+STANDBY_WAVES = ((17.0, 0.25), (71.0, 0.35), (233.0, 0.40))  # (period s, weight)
+
+
 @dataclass
 class HouseModel:
     """State of the simulated house."""
 
     phases: int = 1
-    base_load: float = 0.0
+    # Standby consumption wanders between these two values.
+    standby_min: float = 0.0
+    standby_max: float = 0.0
+    standby_noise: SmoothNoise = field(
+        default_factory=lambda: SmoothNoise(STANDBY_WAVES), repr=False
+    )
     sun: SunPosition | None = None
     appliances: dict[str, Appliance] = field(default_factory=dict)
     solar_arrays: dict[str, SolarArray] = field(default_factory=dict)
     batteries: dict[str, BatteryFeedback] = field(default_factory=dict)
 
+    def standby(self, now: float = 0.0) -> float:
+        """Return the standby consumption at time `now` (seconds)."""
+        low = min(self.standby_min, self.standby_max)
+        high = max(self.standby_min, self.standby_max)
+        wave = min(max(self.standby_noise.value(now), -1.0), 1.0)
+        return (low + high) / 2 + (high - low) / 2 * wave
+
     def compute(self, now: float = 0.0) -> HouseSnapshot:
         """Calculate the power flows at time `now` (seconds)."""
-        consumption = spread(self.base_load, Phase.ALL, self.phases)
+        consumption = spread(self.standby(now), Phase.ALL, self.phases)
         for appliance in self.appliances.values():
-            if appliance.is_on:
+            if power := appliance.current_power(now):
                 consumption = _add(
-                    consumption, spread(appliance.power, appliance.phase, self.phases)
+                    consumption, spread(power, appliance.phase, self.phases)
                 )
 
         solar = ZERO

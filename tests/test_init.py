@@ -60,7 +60,7 @@ async def test_setup_single_phase(
     assert len(calls(simulator, "/setrtc.cmd")) == 1
     assert calls(simulator, "/setconfig.cmd") == []
 
-    # Default base load of 200 W on L1 at 230 V; L2 and L3 at zero.
+    # Standby consumption of 200 W on L1 at 230 V; L2 and L3 at zero.
     assert last_values(simulator) == {
         "electricity.voltage_L1": 230,
         "electricity.voltage_L2": 230,
@@ -163,12 +163,13 @@ async def test_house_three_phase(
         },
         blocking=True,
     )
-    await hass.services.async_call(
-        "number",
-        "set_value",
-        {"entity_id": entity_id(hass, "number", "base_load"), "value": 300},
-        blocking=True,
-    )
+    for key in ("standby_min", "standby_max"):
+        await hass.services.async_call(
+            "number",
+            "set_value",
+            {"entity_id": entity_id(hass, "number", key), "value": 300},
+            blocking=True,
+        )
     simulator.mock_calls.clear()
     await settle(hass)
 
@@ -229,12 +230,13 @@ async def test_values_are_restored_after_reload(
     await hass.services.async_call(
         "switch", "turn_on", {"entity_id": switch}, blocking=True
     )
-    await hass.services.async_call(
-        "number",
-        "set_value",
-        {"entity_id": entity_id(hass, "number", "base_load"), "value": 0},
-        blocking=True,
-    )
+    for key in ("standby_min", "standby_max"):
+        await hass.services.async_call(
+            "number",
+            "set_value",
+            {"entity_id": entity_id(hass, "number", key), "value": 0},
+            blocking=True,
+        )
 
     assert await hass.config_entries.async_reload(entry.entry_id)
     await hass.async_block_till_done()
@@ -412,3 +414,54 @@ async def test_sun_position_uses_home_location(hass: HomeAssistant) -> None:
     assert 170 < noon.azimuth < 190
     night = real_sun_position(hass, datetime(2026, 11, 27, 23, 0, tzinfo=amsterdam))
     assert night.elevation < 0
+
+
+async def test_standby_band_and_cycling_appliance(
+    hass: HomeAssistant, simulator: AiohttpClientMocker, freezer: FrozenDateTimeFactory
+) -> None:
+    entry = make_entry(
+        subentries=[
+            subentry("appliance", "Hob", power=1800, phase="l1", profile="cycling")
+        ]
+    )
+    await setup(hass, entry)
+    (hob,) = entry.subentries
+    consumption = entity_id(hass, "sensor", "consumption")
+
+    # Widen the band: the standby consumption starts to wander inside it.
+    await hass.services.async_call(
+        "number",
+        "set_value",
+        {"entity_id": entity_id(hass, "number", "standby_max"), "value": 300},
+        blocking=True,
+    )
+    seen = set()
+    for _ in range(60):
+        freezer.tick(2)
+        async_fire_time_changed(hass)
+        await hass.async_block_till_done()
+        seen.add(float(hass.states.get(consumption).state))
+    assert len(seen) > 20
+    assert 200 <= min(seen) < max(seen) <= 300
+    # The simulator follows along.
+    assert (
+        200 / 230 - 0.001
+        <= last_values(simulator)["electricity.current_L1"]
+        <= 300 / 230 + 0.001
+    )
+
+    # The hob heats up at full power and then cycles on and off.
+    await hass.services.async_call(
+        "switch",
+        "turn_on",
+        {"entity_id": entity_id(hass, "switch", f"{hob}_appliance")},
+        blocking=True,
+    )
+    assert float(hass.states.get(consumption).state) >= 2000
+    levels = set()
+    for _ in range(300):
+        freezer.tick(2)
+        async_fire_time_changed(hass)
+        await hass.async_block_till_done()
+        levels.add(float(hass.states.get(consumption).state) >= 2000)
+    assert levels == {True, False}

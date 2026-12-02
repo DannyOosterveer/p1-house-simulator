@@ -69,6 +69,17 @@ def sun() -> Iterator[MagicMock]:
         yield mock
 
 
+@pytest.fixture(autouse=True)
+def steady_standby() -> Iterator[None]:
+    """Start with a standby consumption of exactly 200 W, without a band."""
+    module = "custom_components.p1_house_simulator.number"
+    with (
+        patch(f"{module}.DEFAULT_STANDBY_MIN", 200.0),
+        patch(f"{module}.DEFAULT_STANDBY_MAX", 200.0),
+    ):
+        yield
+
+
 @pytest.fixture
 def simulator(aioclient_mock: AiohttpClientMocker) -> AiohttpClientMocker:
     """Mock a reachable simulator."""

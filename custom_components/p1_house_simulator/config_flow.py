@@ -39,6 +39,7 @@ from .const import (
     CONF_PHASE,
     CONF_PHASES,
     CONF_POWER,
+    CONF_PROFILE,
     CONF_SEND_INTERVAL,
     CONF_SIGN,
     CONF_TILT,
@@ -61,7 +62,7 @@ from .const import (
     SUBENTRY_BATTERY,
     SUBENTRY_SOLAR,
 )
-from .model import DEFAULT_ORIENTATION, DEFAULT_TILT, Phase
+from .model import DEFAULT_ORIENTATION, DEFAULT_TILT, ApplianceProfile, Phase
 
 OPTIONS_SCHEMA = vol.Schema(
     {
@@ -337,6 +338,15 @@ class ApplianceSubentryFlow(_HouseSubentryFlow):
         return {
             vol.Required(CONF_NAME): str,
             vol.Required(CONF_POWER): _power_selector(25000, UnitOfPower.WATT),
+            vol.Required(
+                CONF_PROFILE, default=ApplianceProfile.STEADY.value
+            ): selector.SelectSelector(
+                selector.SelectSelectorConfig(
+                    options=[profile.value for profile in ApplianceProfile],
+                    translation_key="appliance_profile",
+                    mode=selector.SelectSelectorMode.LIST,
+                )
+            ),
         }
 
 

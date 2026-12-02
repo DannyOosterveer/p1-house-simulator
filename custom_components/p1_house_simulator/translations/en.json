@@ -71,10 +71,12 @@
           "data": {
             "name": "Name",
             "power": "Power",
+            "profile": "Behaviour",
             "phase": "Phase"
           },
           "data_description": {
             "power": "What the appliance uses while it is switched on.",
+            "profile": "Constant: draws its power as long as it is on, like a kettle. Cycling: heats up for one to three minutes and then switches on and off by itself to hold its temperature, like a hob or an oven.",
             "phase": "Only asked for a three-phase house."
           }
         },
@@ -83,10 +85,12 @@
           "data": {
             "name": "Name",
             "power": "Power",
+            "profile": "Behaviour",
             "phase": "Phase"
           },
           "data_description": {
             "power": "What the appliance uses while it is switched on.",
+            "profile": "Constant: draws its power as long as it is on, like a kettle. Cycling: heats up for one to three minutes and then switches on and off by itself to hold its temperature, like a hob or an oven.",
             "phase": "Only asked for a three-phase house."
           }
         }
@@ -200,6 +204,12 @@
         "all": "Spread over all phases"
       }
     },
+    "appliance_profile": {
+      "options": {
+        "steady": "Constant",
+        "cycling": "Cycling on and off (hob, oven)"
+      }
+    },
     "solar_mode": {
       "options": {
         "sun": "Follow the sun",
@@ -216,8 +226,11 @@
   },
   "entity": {
     "number": {
-      "base_load": {
-        "name": "Base load"
+      "standby_min": {
+        "name": "Standby consumption minimum"
+      },
+      "standby_max": {
+        "name": "Standby consumption maximum"
       },
       "solar_manual_power": {
         "name": "{name} power"

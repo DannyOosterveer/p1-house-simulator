@@ -1,6 +1,6 @@
 [project]
 name = "p1-house-simulator"
-version = "0.3.0"
+version = "0.4.0"
 description = "Home Assistant custom integration that simulates a household on a Benefactus smart meter simulator"
 requires-python = ">=3.13"
 license = "MIT"

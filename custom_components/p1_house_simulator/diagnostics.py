@@ -42,9 +42,18 @@ async def async_get_config_entry_diagnostics(
         "house": {
             "model": {
                 "phases": controller.model.phases,
-                "base_load": controller.model.base_load,
+                "standby_min": controller.model.standby_min,
+                "standby_max": controller.model.standby_max,
                 "sun": controller.model.sun and asdict(controller.model.sun),
-                "appliances": [asdict(a) for a in controller.model.appliances.values()],
+                "appliances": [
+                    {
+                        "power": a.power,
+                        "phase": a.phase,
+                        "profile": a.profile,
+                        "is_on": a.is_on,
+                    }
+                    for a in controller.model.appliances.values()
+                ],
                 "solar_arrays": [
                     {
                         "peak_power": a.peak_power,

@@ -34,20 +34,21 @@ from homeassistant.util.unit_conversion import PowerConverter
 
 from .client import SimulatorError
 from .const import (
-    CLOUD_TICK,
     CONF_MODE,
     CONF_ORIENTATION,
     CONF_PEAK_POWER,
     CONF_PHASE,
     CONF_PHASES,
     CONF_POWER,
+    CONF_PROFILE,
     CONF_SEND_INTERVAL,
     CONF_SIGN,
     CONF_TILT,
     CONF_VOLTAGE,
-    DEFAULT_BASE_LOAD,
     DEFAULT_PHASES,
     DEFAULT_SEND_INTERVAL,
+    DEFAULT_STANDBY_MAX,
+    DEFAULT_STANDBY_MIN,
     DEFAULT_VOLTAGE,
     LOGGER,
     SEND_DEBOUNCE,
@@ -55,12 +56,13 @@ from .const import (
     SUBENTRY_APPLIANCE,
     SUBENTRY_BATTERY,
     SUBENTRY_SOLAR,
-    SUN_TICK,
+    TICK,
 )
 from .model import (
     DEFAULT_ORIENTATION,
     DEFAULT_TILT,
     Appliance,
+    ApplianceProfile,
     BatteryFeedback,
     HouseModel,
     HouseSnapshot,
@@ -111,7 +113,8 @@ class HouseController:
         )
         self.model = HouseModel(
             phases=int(entry.options.get(CONF_PHASES, DEFAULT_PHASES)),
-            base_load=DEFAULT_BASE_LOAD,
+            standby_min=DEFAULT_STANDBY_MIN,
+            standby_max=DEFAULT_STANDBY_MAX,
         )
         # entity_id -> (subentry_id, sign convention)
         self._battery_sources: dict[str, tuple[str, str]] = {}
@@ -121,7 +124,11 @@ class HouseController:
             phase = Phase(data.get(CONF_PHASE, Phase.L1))
             if subentry.subentry_type == SUBENTRY_APPLIANCE:
                 self.model.appliances[subentry.subentry_id] = Appliance(
-                    power=float(data[CONF_POWER]), phase=phase
+                    power=float(data[CONF_POWER]),
+                    phase=phase,
+                    profile=ApplianceProfile(
+                        data.get(CONF_PROFILE, ApplianceProfile.STEADY)
+                    ),
                 )
             elif subentry.subentry_type == SUBENTRY_SOLAR:
                 self.model.solar_arrays[subentry.subentry_id] = SolarArray(
@@ -163,14 +170,6 @@ class HouseController:
             for array in self.model.solar_arrays.values()
         )
 
-    @property
-    def has_passing_clouds(self) -> bool:
-        """Return whether a solar array simulates passing clouds."""
-        return any(
-            array.mode is SolarMode.VARIABLE
-            for array in self.model.solar_arrays.values()
-        )
-
     @callback
     def async_add_listener(self, listener: CALLBACK_TYPE) -> Callable[[], None]:
         """Call `listener` whenever a new snapshot is available."""
@@ -194,14 +193,12 @@ class HouseController:
                 timedelta(seconds=self._send_interval),
             )
         )
-        if self.uses_sun:
-            # The sun moves slowly; clouds need a faster pace.
-            tick = CLOUD_TICK if self.has_passing_clouds else SUN_TICK
-            self._unsubscribe.append(
-                async_track_time_interval(
-                    self.hass, self._handle_tick, timedelta(seconds=tick)
-                )
+        # Standby consumption, clouds and thermostats change by themselves.
+        self._unsubscribe.append(
+            async_track_time_interval(
+                self.hass, self._handle_tick, timedelta(seconds=TICK)
             )
+        )
         self._recompute()
         await self.async_send()
 
@@ -257,7 +254,7 @@ class HouseController:
 
     @callback
     def _handle_tick(self, _now: datetime) -> None:
-        """Follow the sun and the clouds; only send when the result changed."""
+        """Follow what changes by itself; only send when the result changed."""
         if self._compute() != self.snapshot:
             self.async_refresh()
 
