@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from typing import Any
+from unittest.mock import MagicMock, patch
 
 from homeassistant.const import CONF_HOST
 from homeassistant.util import dt as dt_util
@@ -17,6 +19,7 @@ from custom_components.p1_house_simulator.const import (
     CONF_ZERO_DEFAULT_CURRENT,
     DOMAIN,
 )
+from custom_components.p1_house_simulator.model import SunPosition
 
 HOST = "192.0.2.10"
 BASE = f"http://{HOST}"
@@ -54,6 +57,16 @@ def meter_data(**overrides: Any) -> dict[str, Any]:
 @pytest.fixture(autouse=True)
 def auto_enable_custom_integrations(enable_custom_integrations: None) -> None:
     """Let Home Assistant load the integration from custom_components."""
+
+
+@pytest.fixture(autouse=True)
+def sun() -> Iterator[MagicMock]:
+    """Put the sun straight overhead; set `sun.return_value` to move it."""
+    with patch(
+        "custom_components.p1_house_simulator.controller.sun_position",
+        return_value=SunPosition(elevation=90, azimuth=180),
+    ) as mock:
+        yield mock
 
 
 @pytest.fixture

@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-from datetime import timedelta
+from datetime import datetime, timedelta
+from unittest.mock import MagicMock
+from zoneinfo import ZoneInfo
 
 import aiohttp
 from freezegun.api import FrozenDateTimeFactory
@@ -19,6 +21,10 @@ from pytest_homeassistant_custom_component.common import (
 from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
 
 from custom_components.p1_house_simulator.const import DOMAIN
+from custom_components.p1_house_simulator.controller import (
+    sun_position as real_sun_position,
+)
+from custom_components.p1_house_simulator.model import SunPosition
 
 from .conftest import BASE, MAC, calls, last_values, make_entry, meter_data, subentry
 
@@ -102,15 +108,14 @@ async def test_zero_default_current_not_rewritten(
 
 
 async def test_house_three_phase(
-    hass: HomeAssistant, simulator: AiohttpClientMocker
+    hass: HomeAssistant, simulator: AiohttpClientMocker, sun: MagicMock
 ) -> None:
-    hass.states.async_set("sun.sun", "above_horizon", {"elevation": 30})
     hass.states.async_set("sensor.battery_power", "0.5", {"unit_of_measurement": "kW"})
     entry = make_entry(
         phases="3",
         subentries=[
             subentry("appliance", "Kettle", power=2300, phase="l2"),
-            subentry("solar", "Roof", peak_power=4000, mode="sun", phase="l3"),
+            subentry("solar", "Roof", peak_power=2000, mode="sun", phase="l3", tilt=0),
             subentry("solar", "Shed", peak_power=1000, mode="manual", phase="l1"),
             subentry(
                 "battery",
@@ -125,7 +130,7 @@ async def test_house_three_phase(
     await setup(hass, entry)
     kettle, roof, shed, _battery = entry.subentries
 
-    # Base load 200 W spread, sun at 30 degrees gives 2000 W, battery discharges 500 W.
+    # Base load 200 W spread, the sun overhead gives 2000 W, battery discharges 500 W.
     assert hass.states.get(entity_id(hass, "sensor", "consumption")).state == "200.0"
     assert hass.states.get(entity_id(hass, "sensor", "solar")).state == "2000.0"
     assert hass.states.get(entity_id(hass, "sensor", "battery")).state == "-500.0"
@@ -184,8 +189,9 @@ async def test_house_three_phase(
 
     # The battery starts charging at 230 W and the sun sets.
     hass.states.async_set("sensor.battery_power", "-230", {"unit_of_measurement": "W"})
-    hass.states.async_set("sun.sun", "below_horizon", {"elevation": -3})
+    sun.return_value = SunPosition(elevation=-3, azimuth=300)
     await hass.async_block_till_done()
+    await settle(hass, 31)
     await settle(hass)
     assert hass.states.get(entity_id(hass, "sensor", "battery")).state == "230.0"
     assert hass.states.get(entity_id(hass, "sensor", "grid_l1")).state == "-270.0"
@@ -351,10 +357,11 @@ async def test_variable_clouds(
 ) -> None:
     from .test_model import FixedRandom  # noqa: PLC0415
 
-    hass.states.async_set("sun.sun", "above_horizon", {"elevation": 90})
     entry = make_entry(
         subentries=[
-            subentry("solar", "Roof", peak_power=1000, mode="variable", phase="l1")
+            subentry(
+                "solar", "Roof", peak_power=1000, mode="variable", phase="l1", tilt=0
+            )
         ]
     )
     await setup(hass, entry)
@@ -390,3 +397,18 @@ async def test_variable_clouds(
         "number", "set_value", {"entity_id": activity, "value": 0}, blocking=True
     )
     assert hass.states.get(production).state == "1000.0"
+
+
+async def test_sun_position_uses_home_location(hass: HomeAssistant) -> None:
+    hass.config.latitude = 52.1
+    hass.config.longitude = 5.1
+    hass.config.elevation = 0
+    await hass.config.async_set_time_zone("Europe/Amsterdam")
+    amsterdam = ZoneInfo("Europe/Amsterdam")
+
+    # Late November in the Netherlands: a low sun in the south around noon.
+    noon = real_sun_position(hass, datetime(2026, 11, 27, 12, 30, tzinfo=amsterdam))
+    assert 15 < noon.elevation < 18
+    assert 170 < noon.azimuth < 190
+    night = real_sun_position(hass, datetime(2026, 11, 27, 23, 0, tzinfo=amsterdam))
+    assert night.elevation < 0

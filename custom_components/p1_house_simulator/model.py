@@ -44,19 +44,62 @@ class SolarMode(StrEnum):
     VARIABLE = "variable"  # as SUN, with passing clouds on top
 
 
+SOLAR_CONSTANT = 1353.0  # W/m2 outside the atmosphere
+STC_IRRADIANCE = 1000.0  # W/m2 at which a panel delivers its peak power
+DIFFUSE_SHARE = 0.10  # diffuse light from the sky, relative to the direct beam
+DEFAULT_TILT = 35.0
+DEFAULT_ORIENTATION = 180.0  # south
+
+
+@dataclass(frozen=True)
+class SunPosition:
+    """Where the sun is, in degrees."""
+
+    elevation: float  # above the horizon
+    azimuth: float  # compass direction: 90 = east, 180 = south, 270 = west
+
+
+def clear_sky_fraction(
+    sun: SunPosition | None,
+    tilt: float = DEFAULT_TILT,
+    orientation: float = DEFAULT_ORIENTATION,
+) -> float:
+    """Return the share of its peak power a panel delivers under a clear sky.
+
+    The direct beam gets weaker the more atmosphere it crosses (Meinel, with
+    the air mass of Kasten & Young) and counts for the cosine of the angle at
+    which it hits the panel. A little diffuse light from the sky is added.
+    """
+    if sun is None or sun.elevation <= 0:
+        return 0.0
+    elevation = math.radians(min(sun.elevation, 90.0))
+    tilt_rad = math.radians(min(max(tilt, 0.0), 90.0))
+    air_mass = 1 / (
+        math.sin(elevation) + 0.50572 * (min(sun.elevation, 90.0) + 6.07995) ** -1.6364
+    )
+    beam = SOLAR_CONSTANT * 0.7 ** (air_mass**0.678)
+    incidence = math.sin(elevation) * math.cos(tilt_rad) + math.cos(
+        elevation
+    ) * math.sin(tilt_rad) * math.cos(math.radians(sun.azimuth - orientation))
+    sky_view = (1 + math.cos(tilt_rad)) / 2
+    irradiance = beam * max(incidence, 0.0) + DIFFUSE_SHARE * beam * sky_view
+    return min(irradiance / STC_IRRADIANCE, 1.0)
+
+
 def solar_power(
-    peak_power: float, sun_elevation: float | None, cloud_cover: float
+    peak_power: float,
+    sun: SunPosition | None,
+    cloud_cover: float,
+    tilt: float = DEFAULT_TILT,
+    orientation: float = DEFAULT_ORIENTATION,
 ) -> float:
     """Estimate the output of a solar array from the position of the sun.
 
-    Clear-sky output is the peak power times the sine of the sun's elevation.
-    Clouds reduce that by up to 75 % (Kasten & Czeplak). `cloud_cover` is a
-    percentage from 0 to 100.
+    Clouds reduce the clear-sky output by up to 75 % (Kasten & Czeplak).
+    `cloud_cover` is a percentage from 0 to 100.
     """
-    if sun_elevation is None or sun_elevation <= 0:
-        return 0.0
     cloud = min(max(cloud_cover, 0.0), 100.0) / 100
-    clear_sky = peak_power * math.sin(math.radians(min(sun_elevation, 90.0)))
+    clear_sky = peak_power * clear_sky_fraction(sun, tilt, orientation)
     return max(clear_sky * (1 - CLOUD_LOSS * cloud**CLOUD_EXPONENT), 0.0)
 
 
@@ -185,15 +228,19 @@ class SolarArray:
     phase: Phase = Phase.L1
     mode: SolarMode = SolarMode.MANUAL
     manual_power: float = 0.0
+    tilt: float = DEFAULT_TILT
+    orientation: float = DEFAULT_ORIENTATION
     cloud_cover: float = 0.0
     cloud_activity: float = 0.0
     clouds: CloudSimulator = field(default_factory=CloudSimulator, repr=False)
 
-    def power(self, sun_elevation: float | None, now: float = 0.0) -> float:
+    def power(self, sun: SunPosition | None, now: float = 0.0) -> float:
         """Return the output in watt at time `now` (seconds)."""
         if self.mode is SolarMode.MANUAL:
             return min(max(self.manual_power, 0.0), self.peak_power)
-        power = solar_power(self.peak_power, sun_elevation, self.cloud_cover)
+        power = solar_power(
+            self.peak_power, sun, self.cloud_cover, self.tilt, self.orientation
+        )
         if self.mode is SolarMode.VARIABLE:
             power *= self.clouds.factor(now, self.cloud_activity)
         return power
@@ -252,7 +299,7 @@ class HouseModel:
 
     phases: int = 1
     base_load: float = 0.0
-    sun_elevation: float | None = None
+    sun: SunPosition | None = None
     appliances: dict[str, Appliance] = field(default_factory=dict)
     solar_arrays: dict[str, SolarArray] = field(default_factory=dict)
     batteries: dict[str, BatteryFeedback] = field(default_factory=dict)
@@ -269,7 +316,7 @@ class HouseModel:
         solar = ZERO
         per_array: dict[str, float] = {}
         for key, array in self.solar_arrays.items():
-            power = array.power(self.sun_elevation, now)
+            power = array.power(self.sun, now)
             per_array[key] = power
             solar = _add(solar, spread(power, array.phase, self.phases))
 

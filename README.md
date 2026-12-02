@@ -22,9 +22,10 @@ base load + appliances - solar + battery (charging positive) = grid power
 - **Base load**: a number in watt. With three phases it is spread evenly.
 - **Appliances**: add as many as you like, each with a name, a power and a
   phase. Each one becomes a switch.
-- **Solar panels**: one or more arrays with a peak power (Wp) and a phase.
-  An array *follows the sun* (a smooth curve calculated from `sun.sun`, with
-  a cloud cover slider from 0 to 100 %), has *variable clouds* (the same
+- **Solar panels**: one or more arrays with a peak power (Wp), tilt,
+  orientation and a phase. An array *follows the sun* (a smooth curve from
+  the position of the sun at your home location, with a cloud cover slider
+  from 0 to 100 %), has *variable clouds* (the same
   curve, with random clouds that make the production drop for a while), or
   is set by hand with a slider in watt.
 - **Battery feedback**: pick the power sensor of the real battery, so the
@@ -97,11 +98,15 @@ the simulator's own web page.
 - Changes are collected for half a second and sent together; only the
   values that changed are sent. Everything is sent again every send
   interval.
-- Solar production in *follow the sun* mode is
-  `peak power × sin(sun elevation) × (1 − 0.75 × cloud cover^3.4)`, the
-  Kasten & Czeplak cloud formula. Fully overcast leaves 25 %. It ignores
-  panel orientation and temperature; it is meant to look plausible, not to
-  forecast.
+- Solar production in *follow the sun* mode is calculated from the position
+  of the sun at the home location set in Home Assistant, every 30 seconds.
+  The direct beam weakens the more atmosphere it crosses and counts for the
+  angle at which it hits the panel, so tilt and orientation matter: a roof
+  facing south at 35° reaches about half its peak power at noon in late
+  November in the Netherlands and nearly all of it in June. The cloud cover
+  slider scales the whole curve with `1 − 0.75 × cloud cover^3.4` (Kasten &
+  Czeplak); fully overcast leaves 25 %. Temperature, shading and inverter
+  limits are ignored; it is meant to look plausible, not to forecast.
 - In *variable clouds* mode random clouds pass on top of that curve. A cloud
   makes the production drop within 3 to 8 seconds, hold, and recover just as
   fast. Six in seven are small clouds (20 seconds to 3 minutes, 20 to 40 % of

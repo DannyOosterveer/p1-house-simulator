@@ -43,13 +43,15 @@ async def async_get_config_entry_diagnostics(
             "model": {
                 "phases": controller.model.phases,
                 "base_load": controller.model.base_load,
-                "sun_elevation": controller.model.sun_elevation,
+                "sun": controller.model.sun and asdict(controller.model.sun),
                 "appliances": [asdict(a) for a in controller.model.appliances.values()],
                 "solar_arrays": [
                     {
                         "peak_power": a.peak_power,
                         "phase": a.phase,
                         "mode": a.mode,
+                        "tilt": a.tilt,
+                        "orientation": a.orientation,
                         "manual_power": a.manual_power,
                         "cloud_cover": a.cloud_cover,
                         "cloud_activity": a.cloud_activity,

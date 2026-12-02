@@ -34,12 +34,14 @@ from .client import (
 )
 from .const import (
     CONF_MODE,
+    CONF_ORIENTATION,
     CONF_PEAK_POWER,
     CONF_PHASE,
     CONF_PHASES,
     CONF_POWER,
     CONF_SEND_INTERVAL,
     CONF_SIGN,
+    CONF_TILT,
     CONF_VOLTAGE,
     CONF_ZERO_DEFAULT_CURRENT,
     DEFAULT_PHASES,
@@ -59,7 +61,7 @@ from .const import (
     SUBENTRY_BATTERY,
     SUBENTRY_SOLAR,
 )
-from .model import Phase
+from .model import DEFAULT_ORIENTATION, DEFAULT_TILT, Phase
 
 OPTIONS_SCHEMA = vol.Schema(
     {
@@ -229,6 +231,18 @@ def _power_selector(maximum: int, unit: str) -> selector.NumberSelector:
     )
 
 
+def _angle_selector(maximum: int) -> selector.NumberSelector:
+    return selector.NumberSelector(
+        selector.NumberSelectorConfig(
+            min=0,
+            max=maximum,
+            step=1,
+            mode=selector.NumberSelectorMode.BOX,
+            unit_of_measurement="°",
+        )
+    )
+
+
 PHASE_SELECTOR = selector.SelectSelector(
     selector.SelectSelectorConfig(
         options=[phase.value for phase in Phase],
@@ -340,6 +354,10 @@ class SolarSubentryFlow(_HouseSubentryFlow):
                     mode=selector.SelectSelectorMode.LIST,
                 )
             ),
+            vol.Required(CONF_TILT, default=DEFAULT_TILT): _angle_selector(90),
+            vol.Required(
+                CONF_ORIENTATION, default=DEFAULT_ORIENTATION
+            ): _angle_selector(359),
         }
 
 

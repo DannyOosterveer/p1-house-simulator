@@ -202,19 +202,39 @@ async def test_solar_subentry_three_phase_and_reconfigure(
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
     (created,) = entry.subentries.values()
-    assert created.data == {"peak_power": 4000, "mode": "sun", "phase": "l2"}
+    # Tilt and orientation default to a south-facing roof.
+    assert created.data == {
+        "peak_power": 4000,
+        "mode": "sun",
+        "phase": "l2",
+        "tilt": 35,
+        "orientation": 180,
+    }
 
     result = await entry.start_subentry_reconfigure_flow(hass, created.subentry_id)
     assert result["step_id"] == "reconfigure"
     result = await hass.config_entries.subentries.async_configure(
         result["flow_id"],
-        {"name": "Garage", "peak_power": 2500, "mode": "manual", "phase": "all"},
+        {
+            "name": "Garage",
+            "peak_power": 2500,
+            "mode": "manual",
+            "phase": "all",
+            "tilt": 15,
+            "orientation": 90,
+        },
     )
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "reconfigure_successful"
     (changed,) = entry.subentries.values()
     assert changed.title == "Garage"
-    assert changed.data == {"peak_power": 2500, "mode": "manual", "phase": "all"}
+    assert changed.data == {
+        "peak_power": 2500,
+        "mode": "manual",
+        "phase": "all",
+        "tilt": 15,
+        "orientation": 90,
+    }
 
 
 async def test_battery_subentry_rejects_duplicate_sensor(

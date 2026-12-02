@@ -108,10 +108,14 @@
             "name": "Naam",
             "peak_power": "Piekvermogen",
             "mode": "Opbrengst",
+            "tilt": "Hellingshoek",
+            "orientation": "Oriëntatie",
             "phase": "Fase"
           },
           "data_description": {
-            "mode": "Volgt de zon: een gladde kromme uit de zonnehoogte (sun.sun) en een bewolking die je instelt. Wisselend bewolkt: hetzelfde, met willekeurige wolken waardoor de opbrengst tijdelijk inzakt. Handmatig: je stelt het vermogen zelf in.",
+            "mode": "Volgt de zon: een gladde kromme uit de zonnestand op je thuislocatie en een bewolking die je instelt. Wisselend bewolkt: hetzelfde, met willekeurige wolken waardoor de opbrengst tijdelijk inzakt. Handmatig: je stelt het vermogen zelf in.",
+            "tilt": "0 = plat, 90 = rechtop. Speelt geen rol bij handmatig.",
+            "orientation": "Kompasrichting waar de panelen naartoe wijzen: 90 = oost, 180 = zuid, 270 = west. Speelt geen rol bij handmatig.",
             "phase": "Wordt alleen gevraagd bij een huis met drie fasen."
           }
         },
@@ -121,10 +125,14 @@
             "name": "Naam",
             "peak_power": "Piekvermogen",
             "mode": "Opbrengst",
+            "tilt": "Hellingshoek",
+            "orientation": "Oriëntatie",
             "phase": "Fase"
           },
           "data_description": {
-            "mode": "Volgt de zon: een gladde kromme uit de zonnehoogte (sun.sun) en een bewolking die je instelt. Wisselend bewolkt: hetzelfde, met willekeurige wolken waardoor de opbrengst tijdelijk inzakt. Handmatig: je stelt het vermogen zelf in.",
+            "mode": "Volgt de zon: een gladde kromme uit de zonnestand op je thuislocatie en een bewolking die je instelt. Wisselend bewolkt: hetzelfde, met willekeurige wolken waardoor de opbrengst tijdelijk inzakt. Handmatig: je stelt het vermogen zelf in.",
+            "tilt": "0 = plat, 90 = rechtop. Speelt geen rol bij handmatig.",
+            "orientation": "Kompasrichting waar de panelen naartoe wijzen: 90 = oost, 180 = zuid, 270 = west. Speelt geen rol bij handmatig.",
             "phase": "Wordt alleen gevraagd bij een huis met drie fasen."
           }
         }

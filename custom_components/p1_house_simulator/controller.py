@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Callable
 from datetime import datetime, timedelta
+from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import (
@@ -27,6 +28,7 @@ from homeassistant.helpers.event import (
     async_track_state_change_event,
     async_track_time_interval,
 )
+from homeassistant.helpers.sun import get_astral_location
 from homeassistant.util import dt as dt_util
 from homeassistant.util.unit_conversion import PowerConverter
 
@@ -34,12 +36,14 @@ from .client import SimulatorError
 from .const import (
     CLOUD_TICK,
     CONF_MODE,
+    CONF_ORIENTATION,
     CONF_PEAK_POWER,
     CONF_PHASE,
     CONF_PHASES,
     CONF_POWER,
     CONF_SEND_INTERVAL,
     CONF_SIGN,
+    CONF_TILT,
     CONF_VOLTAGE,
     DEFAULT_BASE_LOAD,
     DEFAULT_PHASES,
@@ -51,9 +55,11 @@ from .const import (
     SUBENTRY_APPLIANCE,
     SUBENTRY_BATTERY,
     SUBENTRY_SOLAR,
-    SUN_ENTITY_ID,
+    SUN_TICK,
 )
 from .model import (
+    DEFAULT_ORIENTATION,
+    DEFAULT_TILT,
     Appliance,
     BatteryFeedback,
     HouseModel,
@@ -61,6 +67,7 @@ from .model import (
     Phase,
     SolarArray,
     SolarMode,
+    SunPosition,
 )
 from .output import GridOutput
 
@@ -77,6 +84,16 @@ def battery_power_from_state(state: State | None, sign: str) -> float:
     if unit in PowerConverter.VALID_UNITS and unit != UnitOfPower.WATT:
         value = PowerConverter.convert(value, unit, UnitOfPower.WATT)
     return -value if sign == SIGN_DISCHARGING else value
+
+
+def sun_position(hass: HomeAssistant, when: datetime) -> SunPosition:
+    """Calculate where the sun is for Home Assistant's home location."""
+    location, elevation = get_astral_location(hass)
+    position: Any = location
+    return SunPosition(
+        elevation=position.solar_elevation(when, elevation),
+        azimuth=position.solar_azimuth(when, elevation),
+    )
 
 
 class HouseController:
@@ -111,6 +128,8 @@ class HouseController:
                     peak_power=float(data[CONF_PEAK_POWER]),
                     phase=phase,
                     mode=SolarMode(data[CONF_MODE]),
+                    tilt=float(data.get(CONF_TILT, DEFAULT_TILT)),
+                    orientation=float(data.get(CONF_ORIENTATION, DEFAULT_ORIENTATION)),
                 )
             elif subentry.subentry_type == SUBENTRY_BATTERY:
                 self.model.batteries[subentry.subentry_id] = BatteryFeedback(
@@ -160,19 +179,6 @@ class HouseController:
 
     async def async_start(self) -> None:
         """Start following inputs and sending to the output."""
-        if self.uses_sun:
-            self._read_sun(self.hass.states.get(SUN_ENTITY_ID))
-            if self.model.sun_elevation is None:
-                LOGGER.warning(
-                    "%s has no elevation yet; solar arrays that follow the sun "
-                    "produce nothing until it does",
-                    SUN_ENTITY_ID,
-                )
-            self._unsubscribe.append(
-                async_track_state_change_event(
-                    self.hass, [SUN_ENTITY_ID], self._handle_sun
-                )
-            )
         if self._battery_sources:
             for entity_id in self._battery_sources:
                 self._read_battery(entity_id, self.hass.states.get(entity_id))
@@ -188,10 +194,12 @@ class HouseController:
                 timedelta(seconds=self._send_interval),
             )
         )
-        if self.has_passing_clouds:
+        if self.uses_sun:
+            # The sun moves slowly; clouds need a faster pace.
+            tick = CLOUD_TICK if self.has_passing_clouds else SUN_TICK
             self._unsubscribe.append(
                 async_track_time_interval(
-                    self.hass, self._handle_cloud_tick, timedelta(seconds=CLOUD_TICK)
+                    self.hass, self._handle_tick, timedelta(seconds=tick)
                 )
             )
         self._recompute()
@@ -216,8 +224,15 @@ class HouseController:
         self._debouncer.async_schedule_call()
 
     @callback
+    def _compute(self) -> HouseSnapshot:
+        now = dt_util.utcnow()
+        if self.uses_sun:
+            self.model.sun = sun_position(self.hass, now)
+        return self.model.compute(now.timestamp())
+
+    @callback
     def _recompute(self) -> None:
-        self.snapshot = self.model.compute(dt_util.utcnow().timestamp())
+        self.snapshot = self._compute()
         for listener in list(self._listeners):
             listener()
 
@@ -241,28 +256,17 @@ class HouseController:
             self.last_send_ok = True
 
     @callback
-    def _handle_cloud_tick(self, _now: datetime) -> None:
-        """Follow the clouds; only send when the result changed."""
-        if self.model.compute(dt_util.utcnow().timestamp()) != self.snapshot:
+    def _handle_tick(self, _now: datetime) -> None:
+        """Follow the sun and the clouds; only send when the result changed."""
+        if self._compute() != self.snapshot:
             self.async_refresh()
 
     async def _handle_keepalive(self, _now: datetime) -> None:
         await self.async_send()
 
-    def _read_sun(self, state: State | None) -> None:
-        elevation = None if state is None else state.attributes.get("elevation")
-        self.model.sun_elevation = (
-            float(elevation) if isinstance(elevation, (int, float)) else None
-        )
-
     def _read_battery(self, entity_id: str, state: State | None) -> None:
         subentry_id, sign = self._battery_sources[entity_id]
         self.model.batteries[subentry_id].power = battery_power_from_state(state, sign)
-
-    @callback
-    def _handle_sun(self, event: Event[EventStateChangedData]) -> None:
-        self._read_sun(event.data["new_state"])
-        self.async_refresh()
 
     @callback
     def _handle_battery(self, event: Event[EventStateChangedData]) -> None:

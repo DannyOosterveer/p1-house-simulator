@@ -108,10 +108,14 @@
             "name": "Name",
             "peak_power": "Peak power",
             "mode": "Production",
+            "tilt": "Tilt",
+            "orientation": "Orientation",
             "phase": "Phase"
           },
           "data_description": {
-            "mode": "Follow the sun: a smooth curve from the sun's elevation (sun.sun) and a cloud cover you set. Variable clouds: the same, with random clouds that make the production drop for a while. Manual: you set the power yourself.",
+            "mode": "Follow the sun: a smooth curve from the position of the sun at your home location and a cloud cover you set. Variable clouds: the same, with random clouds that make the production drop for a while. Manual: you set the power yourself.",
+            "tilt": "0 = flat, 90 = upright. Not used in manual mode.",
+            "orientation": "Compass direction the panels face: 90 = east, 180 = south, 270 = west. Not used in manual mode.",
             "phase": "Only asked for a three-phase house."
           }
         },
@@ -121,10 +125,14 @@
             "name": "Name",
             "peak_power": "Peak power",
             "mode": "Production",
+            "tilt": "Tilt",
+            "orientation": "Orientation",
             "phase": "Phase"
           },
           "data_description": {
-            "mode": "Follow the sun: a smooth curve from the sun's elevation (sun.sun) and a cloud cover you set. Variable clouds: the same, with random clouds that make the production drop for a while. Manual: you set the power yourself.",
+            "mode": "Follow the sun: a smooth curve from the position of the sun at your home location and a cloud cover you set. Variable clouds: the same, with random clouds that make the production drop for a while. Manual: you set the power yourself.",
+            "tilt": "0 = flat, 90 = upright. Not used in manual mode.",
+            "orientation": "Compass direction the panels face: 90 = east, 180 = south, 270 = west. Not used in manual mode.",
             "phase": "Only asked for a three-phase house."
           }
         }

@@ -38,6 +38,8 @@ CONF_POWER: Final = "power"
 CONF_PHASE: Final = "phase"
 CONF_PEAK_POWER: Final = "peak_power"
 CONF_MODE: Final = "mode"
+CONF_TILT: Final = "tilt"
+CONF_ORIENTATION: Final = "orientation"
 CONF_SIGN: Final = "sign"
 
 SOLAR_MODE_MANUAL: Final = "manual"
@@ -48,10 +50,10 @@ SIGN_CHARGING: Final = "charging"
 SIGN_DISCHARGING: Final = "discharging"
 
 # Behaviour
-SUN_ENTITY_ID: Final = "sun.sun"
 POLL_INTERVAL: Final = 5  # seconds between meterdata.json reads
 SEND_DEBOUNCE: Final = 0.5  # seconds to collect changes before sending
 CLOUD_TICK: Final = 2  # seconds between recalculations while clouds pass
+SUN_TICK: Final = 30  # seconds between recalculations of the sun curve
 DEFAULT_CLOUD_ACTIVITY: Final = 50.0
 CLOCK_MAX_DRIFT: Final = 10  # seconds of drift before the clock is set again
 CLOCK_MIN_SYNC_GAP: Final = 60  # seconds between two clock corrections

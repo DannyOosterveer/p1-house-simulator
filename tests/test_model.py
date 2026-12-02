@@ -16,6 +16,8 @@ from custom_components.p1_house_simulator.model import (
     Phase,
     SolarArray,
     SolarMode,
+    SunPosition,
+    clear_sky_fraction,
     solar_power,
     spread,
 )
@@ -74,30 +76,62 @@ def test_manual_solar_is_limited_to_peak_power() -> None:
     assert array.power(None) == 1000
 
 
+def overhead(elevation: float = 90, azimuth: float = 180) -> SunPosition:
+    return SunPosition(elevation=elevation, azimuth=azimuth)
+
+
 @pytest.mark.parametrize(
-    ("elevation", "cloud", "expected"),
+    ("sun", "cloud", "expected"),
     [
         (None, 0, 0),
-        (-5, 0, 0),
-        (0, 0, 0),
-        (90, 0, 4000),
-        (30, 0, 2000),
-        (90, 100, 1000),
-        (90, 250, 1000),
-        (90, 50, 4000 * (1 - 0.75 * 0.5**3.4)),
+        (overhead(-5), 0, 0),
+        (overhead(0), 0, 0),
+        # Flat panel, sun overhead: more than 1000 W/m2, limited to the peak.
+        (overhead(90), 0, 4000),
+        (overhead(90), 100, 1000),
+        (overhead(90), 250, 1000),
+        (overhead(90), 50, 4000 * (1 - 0.75 * 0.5**3.4)),
     ],
 )
-def test_solar_power(elevation: float | None, cloud: float, expected: float) -> None:
-    assert math.isclose(solar_power(4000, elevation, cloud), expected, abs_tol=1e-6)
+def test_solar_power_flat_panel(
+    sun: SunPosition | None, cloud: float, expected: float
+) -> None:
+    assert math.isclose(solar_power(4000, sun, cloud, tilt=0), expected, abs_tol=1e-6)
+
+
+def test_clear_sky_fraction_depends_on_tilt_and_orientation() -> None:
+    # A low winter sun in the south, as at noon in the Netherlands in November.
+    winter_noon = SunPosition(elevation=16, azimuth=180)
+    flat = clear_sky_fraction(winter_noon, tilt=0)
+    south = clear_sky_fraction(winter_noon, tilt=35, orientation=180)
+    east = clear_sky_fraction(winter_noon, tilt=35, orientation=90)
+    north = clear_sky_fraction(winter_noon, tilt=35, orientation=0)
+    assert 0.15 < flat < 0.25
+    assert 0.45 < south < 0.55
+    assert north < east < south
+    # Facing away from the sun only the diffuse light is left.
+    assert 0.02 < north < 0.08
+    # High summer sun on the same south-facing roof gets close to the peak.
+    assert clear_sky_fraction(SunPosition(61, 180), 35, 180) > 0.95
+    # The morning sun favours an east-facing roof.
+    morning = SunPosition(elevation=25, azimuth=100)
+    assert clear_sky_fraction(morning, 35, 90) > clear_sky_fraction(morning, 35, 270)
+
+
+def test_clear_sky_fraction_rises_with_the_sun() -> None:
+    fractions = [clear_sky_fraction(SunPosition(e, 180), 35, 180) for e in range(91)]
+    assert fractions[0] == 0
+    assert all(0 <= fraction <= 1 for fraction in fractions)
+    assert all(b >= a for a, b in itertools.pairwise(fractions[:50]))
 
 
 def test_solar_array_follows_sun() -> None:
-    model = HouseModel(sun_elevation=30)
+    model = HouseModel(sun=overhead())
     model.solar_arrays["roof"] = SolarArray(
-        peak_power=4000, mode=SolarMode.SUN, manual_power=123
+        peak_power=4000, mode=SolarMode.SUN, manual_power=123, tilt=0
     )
-    assert math.isclose(model.compute().solar_total, 2000)
-    assert math.isclose(model.compute().grid_total, -2000)
+    assert math.isclose(model.compute().solar_total, 4000)
+    assert math.isclose(model.compute().grid_total, -4000)
 
 
 def test_power_to_current() -> None:
@@ -163,10 +197,11 @@ def test_random_clouds_stay_within_bounds() -> None:
 
 
 def test_variable_solar_array() -> None:
-    model = HouseModel(sun_elevation=90)
+    model = HouseModel(sun=overhead())
     model.solar_arrays["roof"] = SolarArray(
         peak_power=1000,
         mode=SolarMode.VARIABLE,
+        tilt=0,
         cloud_activity=50,
         clouds=CloudSimulator(FixedRandom(), texture=0),
     )

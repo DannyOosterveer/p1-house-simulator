@@ -166,12 +166,22 @@ STRINGS: dict[str, Any] = {
             {
                 "peak_power": ("Peak power", "Piekvermogen"),
                 "mode": ("Production", "Opbrengst"),
+                "tilt": ("Tilt", "Hellingshoek"),
+                "orientation": ("Orientation", "Oriëntatie"),
             },
             {
                 "mode": (
-                    "Follow the sun: a smooth curve from the sun's elevation (sun.sun) and a cloud cover you set. Variable clouds: the same, with random clouds that make the production drop for a while. Manual: you set the power yourself.",
-                    "Volgt de zon: een gladde kromme uit de zonnehoogte (sun.sun) en een bewolking die je instelt. Wisselend bewolkt: hetzelfde, met willekeurige wolken waardoor de opbrengst tijdelijk inzakt. Handmatig: je stelt het vermogen zelf in.",
-                )
+                    "Follow the sun: a smooth curve from the position of the sun at your home location and a cloud cover you set. Variable clouds: the same, with random clouds that make the production drop for a while. Manual: you set the power yourself.",
+                    "Volgt de zon: een gladde kromme uit de zonnestand op je thuislocatie en een bewolking die je instelt. Wisselend bewolkt: hetzelfde, met willekeurige wolken waardoor de opbrengst tijdelijk inzakt. Handmatig: je stelt het vermogen zelf in.",
+                ),
+                "tilt": (
+                    "0 = flat, 90 = upright. Not used in manual mode.",
+                    "0 = plat, 90 = rechtop. Speelt geen rol bij handmatig.",
+                ),
+                "orientation": (
+                    "Compass direction the panels face: 90 = east, 180 = south, 270 = west. Not used in manual mode.",
+                    "Kompasrichting waar de panelen naartoe wijzen: 90 = oost, 180 = zuid, 270 = west. Speelt geen rol bij handmatig.",
+                ),
             },
         ),
         "battery": subentry(
