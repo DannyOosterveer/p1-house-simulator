@@ -54,6 +54,7 @@ from .const import (
     SIGN_DISCHARGING,
     SOLAR_MODE_MANUAL,
     SOLAR_MODE_SUN,
+    SOLAR_MODE_VARIABLE,
     SUBENTRY_APPLIANCE,
     SUBENTRY_BATTERY,
     SUBENTRY_SOLAR,
@@ -334,7 +335,7 @@ class SolarSubentryFlow(_HouseSubentryFlow):
             vol.Required(CONF_PEAK_POWER): _power_selector(50000, "Wp"),
             vol.Required(CONF_MODE, default=SOLAR_MODE_SUN): selector.SelectSelector(
                 selector.SelectSelectorConfig(
-                    options=[SOLAR_MODE_SUN, SOLAR_MODE_MANUAL],
+                    options=[SOLAR_MODE_SUN, SOLAR_MODE_VARIABLE, SOLAR_MODE_MANUAL],
                     translation_key="solar_mode",
                     mode=selector.SelectSelectorMode.LIST,
                 )

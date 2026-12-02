@@ -15,6 +15,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from enum import StrEnum
 import math
+import random
 
 type PhasePower = tuple[float, float, float]
 
@@ -39,7 +40,8 @@ class SolarMode(StrEnum):
     """How the output of a solar array is determined."""
 
     MANUAL = "manual"
-    SUN = "sun"
+    SUN = "sun"  # smooth curve from the sun's elevation
+    VARIABLE = "variable"  # as SUN, with passing clouds on top
 
 
 def solar_power(
@@ -89,6 +91,69 @@ class Appliance:
     is_on: bool = False
 
 
+# Passing clouds: (shortest, longest) per property.
+SMALL_CLOUD_DURATION = (20.0, 180.0)  # seconds
+SMALL_CLOUD_REMAINING = (0.20, 0.40)  # share of the output that is left
+BIG_CLOUD_DURATION = (300.0, 1200.0)
+BIG_CLOUD_REMAINING = (0.15, 0.30)
+BIG_CLOUD_SHARE = 0.15  # one in seven clouds is a big one
+CLOUD_EDGE = (3.0, 8.0)  # seconds the output takes to drop and to recover
+# Average clear time between clouds is this many seconds divided by the
+# activity percentage: 10 minutes at 10 %, 2 minutes at 50 %, 1 minute at 100 %.
+CLOUD_GAP_AT_ONE_PERCENT = 6000.0
+
+
+class CloudSimulator:
+    """Random clouds that pass over a solar array.
+
+    Each cloud makes the output drop within a few seconds to a share of the
+    clear value, stay there, and recover again. Small clouds last from twenty
+    seconds to a few minutes, big ones from five to twenty minutes.
+    """
+
+    def __init__(self, rng: random.Random | None = None) -> None:
+        """Initialize without a cloud in sight."""
+        self._rng = rng or random.Random()
+        self._activity = 0.0
+        # The current or next cloud: (start, end, edge seconds, remaining share).
+        self._cloud: tuple[float, float, float, float] | None = None
+
+    def _schedule(self, after: float) -> None:
+        rng = self._rng
+        start = after + rng.expovariate(self._activity / CLOUD_GAP_AT_ONE_PERCENT)
+        big = rng.random() < BIG_CLOUD_SHARE
+        duration = rng.uniform(*(BIG_CLOUD_DURATION if big else SMALL_CLOUD_DURATION))
+        remaining = rng.uniform(
+            *(BIG_CLOUD_REMAINING if big else SMALL_CLOUD_REMAINING)
+        )
+        edge = min(rng.uniform(*CLOUD_EDGE), duration / 2)
+        self._cloud = (start, start + duration, edge, remaining)
+
+    def factor(self, now: float, activity: float) -> float:
+        """Return the share of the output that gets through at time `now`.
+
+        `activity` is a percentage from 0 (never a cloud) to 100 (about one
+        cloud a minute). `now` is a time in seconds that only moves forward.
+        """
+        activity = min(max(activity, 0.0), 100.0)
+        if activity <= 0:
+            self._activity = 0.0
+            self._cloud = None
+            return 1.0
+        changed = activity != self._activity
+        self._activity = activity
+        if self._cloud is None or now >= self._cloud[1]:
+            self._schedule(now)
+        elif changed and now < self._cloud[0]:
+            # Do not wait for a cloud that was planned with the old setting.
+            self._schedule(now)
+        start, end, edge, remaining = self._cloud  # type: ignore[misc]
+        if now < start:
+            return 1.0
+        depth = min((now - start) / edge, (end - now) / edge, 1.0)
+        return 1.0 - (1.0 - remaining) * depth
+
+
 @dataclass
 class SolarArray:
     """A set of solar panels."""
@@ -98,12 +163,17 @@ class SolarArray:
     mode: SolarMode = SolarMode.MANUAL
     manual_power: float = 0.0
     cloud_cover: float = 0.0
+    cloud_activity: float = 0.0
+    clouds: CloudSimulator = field(default_factory=CloudSimulator, repr=False)
 
-    def power(self, sun_elevation: float | None) -> float:
-        """Return the current output in watt."""
-        if self.mode is SolarMode.SUN:
-            return solar_power(self.peak_power, sun_elevation, self.cloud_cover)
-        return min(max(self.manual_power, 0.0), self.peak_power)
+    def power(self, sun_elevation: float | None, now: float = 0.0) -> float:
+        """Return the output in watt at time `now` (seconds)."""
+        if self.mode is SolarMode.MANUAL:
+            return min(max(self.manual_power, 0.0), self.peak_power)
+        power = solar_power(self.peak_power, sun_elevation, self.cloud_cover)
+        if self.mode is SolarMode.VARIABLE:
+            power *= self.clouds.factor(now, self.cloud_activity)
+        return power
 
 
 @dataclass
@@ -164,8 +234,8 @@ class HouseModel:
     solar_arrays: dict[str, SolarArray] = field(default_factory=dict)
     batteries: dict[str, BatteryFeedback] = field(default_factory=dict)
 
-    def compute(self) -> HouseSnapshot:
-        """Calculate the power flows for the current state."""
+    def compute(self, now: float = 0.0) -> HouseSnapshot:
+        """Calculate the power flows at time `now` (seconds)."""
         consumption = spread(self.base_load, Phase.ALL, self.phases)
         for appliance in self.appliances.values():
             if appliance.is_on:
@@ -176,7 +246,7 @@ class HouseModel:
         solar = ZERO
         per_array: dict[str, float] = {}
         for key, array in self.solar_arrays.items():
-            power = array.power(self.sun_elevation)
+            power = array.power(self.sun_elevation, now)
             per_array[key] = power
             solar = _add(solar, spread(power, array.phase, self.phases))
 

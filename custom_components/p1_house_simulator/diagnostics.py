@@ -40,7 +40,24 @@ async def async_get_config_entry_diagnostics(
             "meter_data": async_redact_data(runtime.coordinator.data or {}, TO_REDACT),
         },
         "house": {
-            "model": asdict(controller.model),
+            "model": {
+                "phases": controller.model.phases,
+                "base_load": controller.model.base_load,
+                "sun_elevation": controller.model.sun_elevation,
+                "appliances": [asdict(a) for a in controller.model.appliances.values()],
+                "solar_arrays": [
+                    {
+                        "peak_power": a.peak_power,
+                        "phase": a.phase,
+                        "mode": a.mode,
+                        "manual_power": a.manual_power,
+                        "cloud_cover": a.cloud_cover,
+                        "cloud_activity": a.cloud_activity,
+                    }
+                    for a in controller.model.solar_arrays.values()
+                ],
+                "batteries": [asdict(b) for b in controller.model.batteries.values()],
+            },
             "snapshot": {**asdict(snapshot), "grid": snapshot.grid},
             "voltage": controller.voltage,
             "last_send_ok": controller.last_send_ok,

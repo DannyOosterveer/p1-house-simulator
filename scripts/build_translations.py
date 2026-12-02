@@ -169,8 +169,8 @@ STRINGS: dict[str, Any] = {
             },
             {
                 "mode": (
-                    "Follow the sun: calculated from the sun's elevation (sun.sun) and a cloud cover you set. Manual: you set the power yourself.",
-                    "Volgt de zon: berekend uit de zonnehoogte (sun.sun) en een bewolking die je instelt. Handmatig: je stelt het vermogen zelf in.",
+                    "Follow the sun: a smooth curve from the sun's elevation (sun.sun) and a cloud cover you set. Variable clouds: the same, with random clouds that make the production drop for a while. Manual: you set the power yourself.",
+                    "Volgt de zon: een gladde kromme uit de zonnehoogte (sun.sun) en een bewolking die je instelt. Wisselend bewolkt: hetzelfde, met willekeurige wolken waardoor de opbrengst tijdelijk inzakt. Handmatig: je stelt het vermogen zelf in.",
                 )
             },
         ),
@@ -216,6 +216,7 @@ STRINGS: dict[str, Any] = {
         "solar_mode": {
             "options": {
                 "sun": ("Follow the sun", "Volgt de zon"),
+                "variable": ("Variable clouds", "Wisselend bewolkt"),
                 "manual": ("Manual", "Handmatig"),
             }
         },
@@ -231,6 +232,9 @@ STRINGS: dict[str, Any] = {
             "base_load": {"name": ("Base load", "Basisverbruik")},
             "solar_manual_power": {"name": ("{name} power", "{name} vermogen")},
             "solar_cloud_cover": {"name": ("{name} cloud cover", "{name} bewolking")},
+            "solar_cloud_activity": {
+                "name": ("{name} passing clouds", "{name} overtrekkende wolken")
+            },
         },
         "switch": {"appliance": {"name": ("{name}", "{name}")}},
         "sensor": {

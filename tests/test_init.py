@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import timedelta
 
 import aiohttp
+from freezegun.api import FrozenDateTimeFactory
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import STATE_UNAVAILABLE
 from homeassistant.core import HomeAssistant
@@ -343,3 +344,48 @@ async def test_removed_subentry_removes_its_entities(
     assert registry.async_get(manual) is None
     assert entity_id(hass, "number", f"{roof}_solar_cloud_cover")
     assert entry.state is ConfigEntryState.LOADED
+
+
+async def test_variable_clouds(
+    hass: HomeAssistant, simulator: AiohttpClientMocker, freezer: FrozenDateTimeFactory
+) -> None:
+    from .test_model import FixedRandom  # noqa: PLC0415
+
+    hass.states.async_set("sun.sun", "above_horizon", {"elevation": 90})
+    entry = make_entry(
+        subentries=[
+            subentry("solar", "Roof", peak_power=1000, mode="variable", phase="l1")
+        ]
+    )
+    await setup(hass, entry)
+    (roof,) = entry.subentries
+    array = entry.runtime_data.controller.model.solar_arrays[roof]
+    array.clouds._rng = FixedRandom()
+    array.clouds._cloud = None
+
+    activity = entity_id(hass, "number", f"{roof}_solar_cloud_activity")
+    assert hass.states.get(activity).state == "50.0"
+    assert entity_id(hass, "number", f"{roof}_solar_cloud_cover")
+    production = entity_id(hass, "sensor", f"{roof}_solar_array")
+
+    # Clear sky: the first tick plans a cloud 10 s later that lasts 100 s.
+    freezer.tick(2)
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+    assert hass.states.get(production).state == "1000.0"
+
+    # Under the cloud 30 % is left: 200 W base load - 300 W solar.
+    simulator.mock_calls.clear()
+    freezer.tick(60)
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+    await settle(hass)
+    assert hass.states.get(production).state == "300.0"
+    assert hass.states.get(entity_id(hass, "sensor", "grid")).state == "-100.0"
+    assert last_values(simulator)["electricity.current_L1"] == -0.435
+
+    # No clouds at all when the slider is at zero.
+    await hass.services.async_call(
+        "number", "set_value", {"entity_id": activity, "value": 0}, blocking=True
+    )
+    assert hass.states.get(production).state == "1000.0"

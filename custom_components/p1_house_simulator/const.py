@@ -42,6 +42,7 @@ CONF_SIGN: Final = "sign"
 
 SOLAR_MODE_MANUAL: Final = "manual"
 SOLAR_MODE_SUN: Final = "sun"
+SOLAR_MODE_VARIABLE: Final = "variable"
 
 SIGN_CHARGING: Final = "charging"
 SIGN_DISCHARGING: Final = "discharging"
@@ -50,6 +51,8 @@ SIGN_DISCHARGING: Final = "discharging"
 SUN_ENTITY_ID: Final = "sun.sun"
 POLL_INTERVAL: Final = 5  # seconds between meterdata.json reads
 SEND_DEBOUNCE: Final = 0.5  # seconds to collect changes before sending
+CLOUD_TICK: Final = 2  # seconds between recalculations while clouds pass
+DEFAULT_CLOUD_ACTIVITY: Final = 50.0
 CLOCK_MAX_DRIFT: Final = 10  # seconds of drift before the clock is set again
 CLOCK_MIN_SYNC_GAP: Final = 60  # seconds between two clock corrections
 CLOCK_SYNC_INTERVAL: Final = 3600  # seconds between unconditional clock syncs

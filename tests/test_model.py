@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import math
+import random
 
 import pytest
 
 from custom_components.p1_house_simulator.model import (
     Appliance,
     BatteryFeedback,
+    CloudSimulator,
     HouseModel,
     Phase,
     SolarArray,
@@ -102,3 +104,70 @@ def test_power_to_current() -> None:
     assert power_to_current(-460, 230) == -2
     assert power_to_current(100, 230) == 0.435
     assert power_to_current(100, 0) == 0
+
+
+class FixedRandom(random.Random):
+    """Always pick the middle: a small cloud 10 s from now."""
+
+    def expovariate(self, lambd: float = 1.0) -> float:
+        return 10.0
+
+    def random(self) -> float:
+        return 0.5
+
+    def uniform(self, a: float, b: float) -> float:
+        return (a + b) / 2
+
+
+def test_cloud_passes() -> None:
+    # Starts at 10 s, lasts 100 s, edges of 5.5 s, 30 % of the output remains.
+    clouds = CloudSimulator(FixedRandom())
+    assert clouds.factor(0, 50) == 1
+    assert clouds.factor(9.9, 50) == 1
+    assert math.isclose(clouds.factor(10 + 2.75, 50), 0.65)
+    assert math.isclose(clouds.factor(60, 50), 0.3)
+    assert math.isclose(clouds.factor(110 - 2.75, 50), 0.65)
+    # After the cloud the next one is planned and the sky is clear again.
+    assert clouds.factor(111, 50) == 1
+    assert math.isclose(clouds.factor(111 + 10 + 50, 50), 0.3)
+
+
+def test_no_clouds_without_activity() -> None:
+    clouds = CloudSimulator(FixedRandom())
+    assert clouds.factor(0, 50) == 1
+    # Turning the activity off also removes the cloud that is overhead.
+    assert clouds.factor(60, 0) == 1
+    assert clouds.factor(61, 0) == 1
+
+
+def test_changed_activity_replans_a_cloud_that_has_not_started() -> None:
+    clouds = CloudSimulator(FixedRandom())
+    clouds.factor(0, 1)
+    # Planned at 10 s; changing the setting at 8 s plans it again, at 18 s.
+    assert clouds.factor(8, 100) == 1
+    assert clouds.factor(12, 100) == 1
+    assert math.isclose(clouds.factor(60, 100), 0.3)
+
+
+def test_random_clouds_stay_within_bounds() -> None:
+    clouds = CloudSimulator(random.Random(1))
+    factors = [clouds.factor(second, 100) for second in range(0, 4 * 3600, 2)]
+    assert min(factors) >= 0.15
+    assert max(factors) == 1
+    clouded = sum(1 for factor in factors if factor < 1) / len(factors)
+    assert 0.2 < clouded < 0.95
+
+
+def test_variable_solar_array() -> None:
+    model = HouseModel(sun_elevation=90)
+    model.solar_arrays["roof"] = SolarArray(
+        peak_power=1000,
+        mode=SolarMode.VARIABLE,
+        cloud_activity=50,
+        clouds=CloudSimulator(FixedRandom()),
+    )
+    assert math.isclose(model.compute(now=0).solar_total, 1000)
+    assert math.isclose(model.compute(now=60).solar_total, 300)
+    # The general cloud cover still applies on top.
+    model.solar_arrays["roof"].cloud_cover = 100
+    assert math.isclose(model.compute(now=61).solar_total, 75)

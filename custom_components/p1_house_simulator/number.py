@@ -8,7 +8,7 @@ from homeassistant.const import PERCENTAGE, UnitOfPower
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from .const import DEFAULT_BASE_LOAD, SUBENTRY_SOLAR
+from .const import DEFAULT_BASE_LOAD, DEFAULT_CLOUD_ACTIVITY, SUBENTRY_SOLAR
 from .coordinator import SimulatorConfigEntry
 from .entity import HouseEntity
 from .model import SolarMode
@@ -25,12 +25,15 @@ async def async_setup_entry(
     async_add_entities([BaseLoadNumber(entry)])
     arrays = entry.runtime_data.controller.model.solar_arrays
     for subentry in entry.get_subentries_of_type(SUBENTRY_SOLAR):
-        entity: HouseNumber
-        if arrays[subentry.subentry_id].mode is SolarMode.SUN:
-            entity = CloudCoverNumber(entry, subentry)
+        mode = arrays[subentry.subentry_id].mode
+        entities: list[HouseNumber]
+        if mode is SolarMode.MANUAL:
+            entities = [SolarPowerNumber(entry, subentry)]
         else:
-            entity = SolarPowerNumber(entry, subentry)
-        async_add_entities([entity])
+            entities = [CloudCoverNumber(entry, subentry)]
+            if mode is SolarMode.VARIABLE:
+                entities.append(CloudActivityNumber(entry, subentry))
+        async_add_entities(entities)
 
 
 class HouseNumber(HouseEntity, RestoreNumber):
@@ -115,3 +118,21 @@ class CloudCoverNumber(HouseNumber):
 
     def _apply(self, value: float) -> None:
         self.controller.model.solar_arrays[self.subentry_id].cloud_cover = value
+
+
+class CloudActivityNumber(HouseNumber):
+    """How often a cloud passes over a solar array."""
+
+    _attr_native_unit_of_measurement = PERCENTAGE
+    _attr_native_min_value = 0
+    _attr_native_max_value = 100
+    _attr_native_step = 1
+    _attr_mode = NumberMode.SLIDER
+    _attr_native_value = DEFAULT_CLOUD_ACTIVITY
+
+    def __init__(self, entry: SimulatorConfigEntry, subentry: ConfigSubentry) -> None:
+        """Initialize the entity."""
+        super().__init__(entry, "solar_cloud_activity", subentry)
+
+    def _apply(self, value: float) -> None:
+        self.controller.model.solar_arrays[self.subentry_id].cloud_activity = value

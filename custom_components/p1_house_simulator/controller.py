@@ -27,10 +27,12 @@ from homeassistant.helpers.event import (
     async_track_state_change_event,
     async_track_time_interval,
 )
+from homeassistant.util import dt as dt_util
 from homeassistant.util.unit_conversion import PowerConverter
 
 from .client import SimulatorError
 from .const import (
+    CLOUD_TICK,
     CONF_MODE,
     CONF_PEAK_POWER,
     CONF_PHASE,
@@ -138,7 +140,16 @@ class HouseController:
     def uses_sun(self) -> bool:
         """Return whether a solar array follows the sun."""
         return any(
-            array.mode is SolarMode.SUN for array in self.model.solar_arrays.values()
+            array.mode is not SolarMode.MANUAL
+            for array in self.model.solar_arrays.values()
+        )
+
+    @property
+    def has_passing_clouds(self) -> bool:
+        """Return whether a solar array simulates passing clouds."""
+        return any(
+            array.mode is SolarMode.VARIABLE
+            for array in self.model.solar_arrays.values()
         )
 
     @callback
@@ -177,6 +188,12 @@ class HouseController:
                 timedelta(seconds=self._send_interval),
             )
         )
+        if self.has_passing_clouds:
+            self._unsubscribe.append(
+                async_track_time_interval(
+                    self.hass, self._handle_cloud_tick, timedelta(seconds=CLOUD_TICK)
+                )
+            )
         self._recompute()
         await self.async_send()
 
@@ -200,7 +217,7 @@ class HouseController:
 
     @callback
     def _recompute(self) -> None:
-        self.snapshot = self.model.compute()
+        self.snapshot = self.model.compute(dt_util.utcnow().timestamp())
         for listener in list(self._listeners):
             listener()
 
@@ -217,6 +234,12 @@ class HouseController:
             if self.last_send_ok is False:
                 LOGGER.info("Sending to the simulator works again")
             self.last_send_ok = True
+
+    @callback
+    def _handle_cloud_tick(self, _now: datetime) -> None:
+        """Follow the clouds; only send when the result changed."""
+        if self.model.compute(dt_util.utcnow().timestamp()) != self.snapshot:
+            self.async_refresh()
 
     async def _handle_keepalive(self, _now: datetime) -> None:
         await self.async_send()

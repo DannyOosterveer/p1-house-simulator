@@ -23,8 +23,10 @@ base load + appliances - solar + battery (charging positive) = grid power
 - **Appliances**: add as many as you like, each with a name, a power and a
   phase. Each one becomes a switch.
 - **Solar panels**: one or more arrays with a peak power (Wp) and a phase.
-  An array either *follows the sun* (calculated from `sun.sun`, with a cloud
-  cover slider from 0 to 100 %) or is set by hand with a slider in watt.
+  An array *follows the sun* (a smooth curve calculated from `sun.sun`, with
+  a cloud cover slider from 0 to 100 %), has *variable clouds* (the same
+  curve, with random clouds that make the production drop for a while), or
+  is set by hand with a slider in watt.
 - **Battery feedback**: pick the power sensor of the real battery, so the
   meter shows what the battery actually does. You choose whether a positive
   value means charging or discharging.
@@ -99,6 +101,14 @@ the simulator's own web page.
   Kasten & Czeplak cloud formula. Fully overcast leaves 25 %. It ignores
   panel orientation and temperature; it is meant to look plausible, not to
   forecast.
+- In *variable clouds* mode random clouds pass on top of that curve. A cloud
+  makes the production drop within 3 to 8 seconds, hold, and recover just as
+  fast. Six in seven are small clouds (20 seconds to 3 minutes, 20 to 40 % of
+  the production left); the rest are big ones (5 to 20 minutes, 15 to 30 %
+  left). The *passing clouds* slider sets how often they come: on average
+  one every 10 minutes at 10 %, every 2 minutes at 50 %, every minute at
+  100 %, and never at 0 %. While a cloud arrives or leaves the values are
+  recalculated every 2 seconds.
 - The simulator's clock starts at a built-in date after every restart. The
   integration sets it at start-up, when it notices the clock is off, and once
   an hour.
@@ -140,8 +150,8 @@ Deze integratie simuleert een huishouden in Home Assistant en stuurt het
 netvermogen naar een [Slimme Meter Simulator met WiFi van Benefactus](https://www.benefactus.nl/downloads/slimmemetersimulator_esp/index.htm).
 De P1-meter van bijvoorbeeld een thuisbatterij ziet daardoor een "huis" dat je
 zelf bedient: basisverbruik, apparaten als schakelaars, zonnepanelen die de zon
-volgen of handmatig instelbaar zijn, en terugkoppeling van het echte
-batterijvermogen.
+volgen (desgewenst met willekeurig overtrekkende wolken) of handmatig
+instelbaar zijn, en terugkoppeling van het echte batterijvermogen.
 
 **Installeren:** open de Marketplace (voorheen HACS), kies in het menu
 *Aangepaste repository's*, voeg

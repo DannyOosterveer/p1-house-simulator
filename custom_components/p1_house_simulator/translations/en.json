@@ -111,7 +111,7 @@
             "phase": "Phase"
           },
           "data_description": {
-            "mode": "Follow the sun: calculated from the sun's elevation (sun.sun) and a cloud cover you set. Manual: you set the power yourself.",
+            "mode": "Follow the sun: a smooth curve from the sun's elevation (sun.sun) and a cloud cover you set. Variable clouds: the same, with random clouds that make the production drop for a while. Manual: you set the power yourself.",
             "phase": "Only asked for a three-phase house."
           }
         },
@@ -124,7 +124,7 @@
             "phase": "Phase"
           },
           "data_description": {
-            "mode": "Follow the sun: calculated from the sun's elevation (sun.sun) and a cloud cover you set. Manual: you set the power yourself.",
+            "mode": "Follow the sun: a smooth curve from the sun's elevation (sun.sun) and a cloud cover you set. Variable clouds: the same, with random clouds that make the production drop for a while. Manual: you set the power yourself.",
             "phase": "Only asked for a three-phase house."
           }
         }
@@ -195,6 +195,7 @@
     "solar_mode": {
       "options": {
         "sun": "Follow the sun",
+        "variable": "Variable clouds",
         "manual": "Manual"
       }
     },
@@ -215,6 +216,9 @@
       },
       "solar_cloud_cover": {
         "name": "{name} cloud cover"
+      },
+      "solar_cloud_activity": {
+        "name": "{name} passing clouds"
       }
     },
     "switch": {

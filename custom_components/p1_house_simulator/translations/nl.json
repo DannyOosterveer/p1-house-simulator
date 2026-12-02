@@ -111,7 +111,7 @@
             "phase": "Fase"
           },
           "data_description": {
-            "mode": "Volgt de zon: berekend uit de zonnehoogte (sun.sun) en een bewolking die je instelt. Handmatig: je stelt het vermogen zelf in.",
+            "mode": "Volgt de zon: een gladde kromme uit de zonnehoogte (sun.sun) en een bewolking die je instelt. Wisselend bewolkt: hetzelfde, met willekeurige wolken waardoor de opbrengst tijdelijk inzakt. Handmatig: je stelt het vermogen zelf in.",
             "phase": "Wordt alleen gevraagd bij een huis met drie fasen."
           }
         },
@@ -124,7 +124,7 @@
             "phase": "Fase"
           },
           "data_description": {
-            "mode": "Volgt de zon: berekend uit de zonnehoogte (sun.sun) en een bewolking die je instelt. Handmatig: je stelt het vermogen zelf in.",
+            "mode": "Volgt de zon: een gladde kromme uit de zonnehoogte (sun.sun) en een bewolking die je instelt. Wisselend bewolkt: hetzelfde, met willekeurige wolken waardoor de opbrengst tijdelijk inzakt. Handmatig: je stelt het vermogen zelf in.",
             "phase": "Wordt alleen gevraagd bij een huis met drie fasen."
           }
         }
@@ -195,6 +195,7 @@
     "solar_mode": {
       "options": {
         "sun": "Volgt de zon",
+        "variable": "Wisselend bewolkt",
         "manual": "Handmatig"
       }
     },
@@ -215,6 +216,9 @@
       },
       "solar_cloud_cover": {
         "name": "{name} bewolking"
+      },
+      "solar_cloud_activity": {
+        "name": "{name} overtrekkende wolken"
       }
     },
     "switch": {
