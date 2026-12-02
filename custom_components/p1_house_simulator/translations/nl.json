@@ -1,0 +1,306 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Slimme meter simulator",
+        "description": "Koppel een Slimme Meter Simulator met WiFi van Benefactus ([handleiding]({docs_url})). Home Assistant simuleert een huis en stuurt het netvermogen naar de simulator. Apparaten, zonnepanelen en batterij-terugkoppeling voeg je daarna toe.",
+        "data": {
+          "host": "Adres",
+          "phases": "Aansluiting",
+          "voltage": "Netspanning",
+          "send_interval": "Verstuurinterval",
+          "zero_default_current": "Zet de standaardstroom van de simulator op 0 A"
+        },
+        "data_description": {
+          "host": "IP-adres of hostnaam van de simulator, bijvoorbeeld 192.168.1.50.",
+          "phases": "Bij één fase staat alles op L1 en blijven L2 en L3 op 0.",
+          "voltage": "Hiermee wordt vermogen omgerekend naar stroom; de simulator krijgt deze spanning ook mee.",
+          "send_interval": "Zo vaak wordt de stroom opnieuw verstuurd, ook als er niets verandert. Houd dit ruim onder POWERCHANGE_TIMEOUT van de simulator (standaard 300 s).",
+          "zero_default_current": "Aanbevolen als er een batterij aan hangt. Hoort de simulator POWERCHANGE_TIMEOUT seconden niets, bijvoorbeeld omdat Home Assistant uit staat, dan valt hij terug op DEFAULT_CURRENT. Standaard is dat 30 A per fase (ongeveer 7 kW verbruik per fase), waardoor een batterij op vol vermogen gaat ontladen. Deze optie zet de instelling DEFAULT_CURRENT op de simulator zelf op 0; bij het verwijderen van de integratie wordt dat niet teruggezet."
+        }
+      },
+      "reconfigure": {
+        "title": "Adres wijzigen",
+        "data": {
+          "host": "Adres"
+        },
+        "data_description": {
+          "host": "IP-adres of hostnaam van de simulator, bijvoorbeeld 192.168.1.50."
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "De simulator is op dit adres niet bereikbaar.",
+      "invalid_response": "Dit apparaat antwoordt niet als een Slimme Meter Simulator van Benefactus."
+    },
+    "abort": {
+      "already_configured": "Deze simulator is al ingesteld.",
+      "reconfigure_successful": "Adres opgeslagen.",
+      "wrong_device": "Op dit adres antwoordt een andere simulator."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Instellingen",
+        "data": {
+          "phases": "Aansluiting",
+          "voltage": "Netspanning",
+          "send_interval": "Verstuurinterval",
+          "zero_default_current": "Zet de standaardstroom van de simulator op 0 A"
+        },
+        "data_description": {
+          "phases": "Bij één fase staat alles op L1 en blijven L2 en L3 op 0.",
+          "voltage": "Hiermee wordt vermogen omgerekend naar stroom; de simulator krijgt deze spanning ook mee.",
+          "send_interval": "Zo vaak wordt de stroom opnieuw verstuurd, ook als er niets verandert. Houd dit ruim onder POWERCHANGE_TIMEOUT van de simulator (standaard 300 s).",
+          "zero_default_current": "Aanbevolen als er een batterij aan hangt. Hoort de simulator POWERCHANGE_TIMEOUT seconden niets, bijvoorbeeld omdat Home Assistant uit staat, dan valt hij terug op DEFAULT_CURRENT. Standaard is dat 30 A per fase (ongeveer 7 kW verbruik per fase), waardoor een batterij op vol vermogen gaat ontladen. Deze optie zet de instelling DEFAULT_CURRENT op de simulator zelf op 0; bij het verwijderen van de integratie wordt dat niet teruggezet."
+        }
+      }
+    }
+  },
+  "config_subentries": {
+    "appliance": {
+      "entry_type": "Apparaat",
+      "initiate_flow": {
+        "user": "Apparaat toevoegen",
+        "reconfigure": "Apparaat wijzigen"
+      },
+      "step": {
+        "user": {
+          "title": "Apparaat toevoegen",
+          "data": {
+            "name": "Naam",
+            "power": "Vermogen",
+            "phase": "Fase"
+          },
+          "data_description": {
+            "power": "Wat het apparaat verbruikt als het aan staat.",
+            "phase": "Wordt alleen gevraagd bij een huis met drie fasen."
+          }
+        },
+        "reconfigure": {
+          "title": "Apparaat wijzigen",
+          "data": {
+            "name": "Naam",
+            "power": "Vermogen",
+            "phase": "Fase"
+          },
+          "data_description": {
+            "power": "Wat het apparaat verbruikt als het aan staat.",
+            "phase": "Wordt alleen gevraagd bij een huis met drie fasen."
+          }
+        }
+      },
+      "abort": {
+        "reconfigure_successful": "Opgeslagen."
+      }
+    },
+    "solar": {
+      "entry_type": "Zonnepanelen",
+      "initiate_flow": {
+        "user": "Zonnepanelen toevoegen",
+        "reconfigure": "Zonnepanelen wijzigen"
+      },
+      "step": {
+        "user": {
+          "title": "Zonnepanelen toevoegen",
+          "data": {
+            "name": "Naam",
+            "peak_power": "Piekvermogen",
+            "mode": "Opbrengst",
+            "phase": "Fase"
+          },
+          "data_description": {
+            "mode": "Volgt de zon: berekend uit de zonnehoogte (sun.sun) en een bewolking die je instelt. Handmatig: je stelt het vermogen zelf in.",
+            "phase": "Wordt alleen gevraagd bij een huis met drie fasen."
+          }
+        },
+        "reconfigure": {
+          "title": "Zonnepanelen wijzigen",
+          "data": {
+            "name": "Naam",
+            "peak_power": "Piekvermogen",
+            "mode": "Opbrengst",
+            "phase": "Fase"
+          },
+          "data_description": {
+            "mode": "Volgt de zon: berekend uit de zonnehoogte (sun.sun) en een bewolking die je instelt. Handmatig: je stelt het vermogen zelf in.",
+            "phase": "Wordt alleen gevraagd bij een huis met drie fasen."
+          }
+        }
+      },
+      "abort": {
+        "reconfigure_successful": "Opgeslagen."
+      }
+    },
+    "battery": {
+      "entry_type": "Batterij-terugkoppeling",
+      "initiate_flow": {
+        "user": "Batterij-terugkoppeling toevoegen",
+        "reconfigure": "Batterij-terugkoppeling wijzigen"
+      },
+      "step": {
+        "user": {
+          "title": "Batterij-terugkoppeling toevoegen",
+          "data": {
+            "name": "Naam",
+            "entity_id": "Vermogenssensor",
+            "sign": "Teken van de sensor",
+            "phase": "Fase"
+          },
+          "data_description": {
+            "entity_id": "Sensor met het werkelijke vermogen van de batterij. Dit telt mee in het netvermogen, zodat de meter laat zien wat de batterij doet.",
+            "sign": "Wat een positieve waarde van deze sensor betekent.",
+            "phase": "Wordt alleen gevraagd bij een huis met drie fasen."
+          }
+        },
+        "reconfigure": {
+          "title": "Batterij-terugkoppeling wijzigen",
+          "data": {
+            "name": "Naam",
+            "entity_id": "Vermogenssensor",
+            "sign": "Teken van de sensor",
+            "phase": "Fase"
+          },
+          "data_description": {
+            "entity_id": "Sensor met het werkelijke vermogen van de batterij. Dit telt mee in het netvermogen, zodat de meter laat zien wat de batterij doet.",
+            "sign": "Wat een positieve waarde van deze sensor betekent.",
+            "phase": "Wordt alleen gevraagd bij een huis met drie fasen."
+          }
+        }
+      },
+      "abort": {
+        "reconfigure_successful": "Opgeslagen."
+      },
+      "error": {
+        "already_configured": "Deze sensor wordt al gebruikt voor batterij-terugkoppeling."
+      }
+    }
+  },
+  "selector": {
+    "phases": {
+      "options": {
+        "1": "1 fase",
+        "3": "3 fasen"
+      }
+    },
+    "phase": {
+      "options": {
+        "l1": "L1",
+        "l2": "L2",
+        "l3": "L3",
+        "all": "Verdeeld over alle fasen"
+      }
+    },
+    "solar_mode": {
+      "options": {
+        "sun": "Volgt de zon",
+        "manual": "Handmatig"
+      }
+    },
+    "battery_sign": {
+      "options": {
+        "charging": "Positief = laden",
+        "discharging": "Positief = ontladen"
+      }
+    }
+  },
+  "entity": {
+    "number": {
+      "base_load": {
+        "name": "Basisverbruik"
+      },
+      "solar_manual_power": {
+        "name": "{name} vermogen"
+      },
+      "solar_cloud_cover": {
+        "name": "{name} bewolking"
+      }
+    },
+    "switch": {
+      "appliance": {
+        "name": "{name}"
+      }
+    },
+    "sensor": {
+      "consumption": {
+        "name": "Gesimuleerd verbruik"
+      },
+      "solar": {
+        "name": "Gesimuleerde zonne-opbrengst"
+      },
+      "battery": {
+        "name": "Batterijvermogen"
+      },
+      "grid": {
+        "name": "Gesimuleerd netvermogen"
+      },
+      "grid_l1": {
+        "name": "Gesimuleerd netvermogen L1"
+      },
+      "grid_l2": {
+        "name": "Gesimuleerd netvermogen L2"
+      },
+      "grid_l3": {
+        "name": "Gesimuleerd netvermogen L3"
+      },
+      "solar_array": {
+        "name": "{name} opbrengst"
+      },
+      "meter_power": {
+        "name": "Meter vermogen"
+      },
+      "meter_power_delivered": {
+        "name": "Meter vermogen afname"
+      },
+      "meter_power_generated": {
+        "name": "Meter vermogen teruglevering"
+      },
+      "meter_power_l1": {
+        "name": "Meter vermogen L1"
+      },
+      "meter_power_l2": {
+        "name": "Meter vermogen L2"
+      },
+      "meter_power_l3": {
+        "name": "Meter vermogen L3"
+      },
+      "meter_energy_delivered_t1": {
+        "name": "Meter afname tarief 1"
+      },
+      "meter_energy_delivered_t2": {
+        "name": "Meter afname tarief 2"
+      },
+      "meter_energy_generated_t1": {
+        "name": "Meter teruglevering tarief 1"
+      },
+      "meter_energy_generated_t2": {
+        "name": "Meter teruglevering tarief 2"
+      },
+      "meter_gas": {
+        "name": "Meter gas"
+      },
+      "meter_tariff": {
+        "name": "Meter tarief"
+      },
+      "meter_voltage_l1": {
+        "name": "Meter spanning L1"
+      },
+      "meter_voltage_l2": {
+        "name": "Meter spanning L2"
+      },
+      "meter_voltage_l3": {
+        "name": "Meter spanning L3"
+      },
+      "meter_current_l1": {
+        "name": "Meter stroom L1"
+      },
+      "meter_current_l2": {
+        "name": "Meter stroom L2"
+      },
+      "meter_current_l3": {
+        "name": "Meter stroom L3"
+      }
+    }
+  }
+}

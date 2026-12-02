@@ -1,0 +1,48 @@
+"""Diagnostics for the P1 House Simulator integration."""
+
+from __future__ import annotations
+
+from dataclasses import asdict
+from typing import Any
+
+from homeassistant.components.diagnostics import async_redact_data
+from homeassistant.core import HomeAssistant
+
+from .coordinator import SimulatorConfigEntry
+
+TO_REDACT = {"equipmentID", "macAddress"}
+
+
+async def async_get_config_entry_diagnostics(
+    hass: HomeAssistant, entry: SimulatorConfigEntry
+) -> dict[str, Any]:
+    """Return diagnostics for a config entry."""
+    runtime = entry.runtime_data
+    controller = runtime.controller
+    snapshot = controller.snapshot
+    return {
+        "entry": {
+            "data": dict(entry.data),
+            "options": dict(entry.options),
+            "subentries": [
+                {
+                    "type": subentry.subentry_type,
+                    "title": subentry.title,
+                    "data": dict(subentry.data),
+                }
+                for subentry in entry.subentries.values()
+            ],
+        },
+        "simulator": {
+            "meter_id": async_redact_data(runtime.meter_id, TO_REDACT),
+            "powerchange_timeout": runtime.powerchange_timeout,
+            "last_update_success": runtime.coordinator.last_update_success,
+            "meter_data": async_redact_data(runtime.coordinator.data or {}, TO_REDACT),
+        },
+        "house": {
+            "model": asdict(controller.model),
+            "snapshot": {**asdict(snapshot), "grid": snapshot.grid},
+            "voltage": controller.voltage,
+            "last_send_ok": controller.last_send_ok,
+        },
+    }

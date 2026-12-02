@@ -1,0 +1,306 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Smart meter simulator",
+        "description": "Connect a Benefactus smart meter simulator with WiFi ([manual]({docs_url})). Home Assistant simulates a house and sends its grid power to the simulator. Appliances, solar panels and battery feedback are added afterwards.",
+        "data": {
+          "host": "Address",
+          "phases": "Connection",
+          "voltage": "Mains voltage",
+          "send_interval": "Send interval",
+          "zero_default_current": "Set the simulator's default current to 0 A"
+        },
+        "data_description": {
+          "host": "IP address or host name of the simulator, for example 192.168.1.50.",
+          "phases": "With one phase everything is on L1 and L2 and L3 stay at 0.",
+          "voltage": "Used to convert power to current and sent to the simulator.",
+          "send_interval": "The current is sent again this often, even when nothing changed. Keep it well below the simulator's POWERCHANGE_TIMEOUT (300 s by default).",
+          "zero_default_current": "Recommended when a battery is connected. If the simulator hears nothing for POWERCHANGE_TIMEOUT seconds, for example because Home Assistant is down, it falls back to its DEFAULT_CURRENT. Out of the box that is 30 A per phase (about 7 kW per phase of consumption), so a battery would start discharging at full power. This option changes the DEFAULT_CURRENT setting stored on the simulator to 0; it is not changed back when you remove the integration."
+        }
+      },
+      "reconfigure": {
+        "title": "Change address",
+        "data": {
+          "host": "Address"
+        },
+        "data_description": {
+          "host": "IP address or host name of the simulator, for example 192.168.1.50."
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Cannot reach the simulator at this address.",
+      "invalid_response": "This device does not answer like a Benefactus smart meter simulator."
+    },
+    "abort": {
+      "already_configured": "This simulator is already set up.",
+      "reconfigure_successful": "Address saved.",
+      "wrong_device": "A different simulator answers at this address."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Settings",
+        "data": {
+          "phases": "Connection",
+          "voltage": "Mains voltage",
+          "send_interval": "Send interval",
+          "zero_default_current": "Set the simulator's default current to 0 A"
+        },
+        "data_description": {
+          "phases": "With one phase everything is on L1 and L2 and L3 stay at 0.",
+          "voltage": "Used to convert power to current and sent to the simulator.",
+          "send_interval": "The current is sent again this often, even when nothing changed. Keep it well below the simulator's POWERCHANGE_TIMEOUT (300 s by default).",
+          "zero_default_current": "Recommended when a battery is connected. If the simulator hears nothing for POWERCHANGE_TIMEOUT seconds, for example because Home Assistant is down, it falls back to its DEFAULT_CURRENT. Out of the box that is 30 A per phase (about 7 kW per phase of consumption), so a battery would start discharging at full power. This option changes the DEFAULT_CURRENT setting stored on the simulator to 0; it is not changed back when you remove the integration."
+        }
+      }
+    }
+  },
+  "config_subentries": {
+    "appliance": {
+      "entry_type": "Appliance",
+      "initiate_flow": {
+        "user": "Add appliance",
+        "reconfigure": "Change appliance"
+      },
+      "step": {
+        "user": {
+          "title": "Add appliance",
+          "data": {
+            "name": "Name",
+            "power": "Power",
+            "phase": "Phase"
+          },
+          "data_description": {
+            "power": "What the appliance uses while it is switched on.",
+            "phase": "Only asked for a three-phase house."
+          }
+        },
+        "reconfigure": {
+          "title": "Change appliance",
+          "data": {
+            "name": "Name",
+            "power": "Power",
+            "phase": "Phase"
+          },
+          "data_description": {
+            "power": "What the appliance uses while it is switched on.",
+            "phase": "Only asked for a three-phase house."
+          }
+        }
+      },
+      "abort": {
+        "reconfigure_successful": "Saved."
+      }
+    },
+    "solar": {
+      "entry_type": "Solar panels",
+      "initiate_flow": {
+        "user": "Add solar panels",
+        "reconfigure": "Change solar panels"
+      },
+      "step": {
+        "user": {
+          "title": "Add solar panels",
+          "data": {
+            "name": "Name",
+            "peak_power": "Peak power",
+            "mode": "Production",
+            "phase": "Phase"
+          },
+          "data_description": {
+            "mode": "Follow the sun: calculated from the sun's elevation (sun.sun) and a cloud cover you set. Manual: you set the power yourself.",
+            "phase": "Only asked for a three-phase house."
+          }
+        },
+        "reconfigure": {
+          "title": "Change solar panels",
+          "data": {
+            "name": "Name",
+            "peak_power": "Peak power",
+            "mode": "Production",
+            "phase": "Phase"
+          },
+          "data_description": {
+            "mode": "Follow the sun: calculated from the sun's elevation (sun.sun) and a cloud cover you set. Manual: you set the power yourself.",
+            "phase": "Only asked for a three-phase house."
+          }
+        }
+      },
+      "abort": {
+        "reconfigure_successful": "Saved."
+      }
+    },
+    "battery": {
+      "entry_type": "Battery feedback",
+      "initiate_flow": {
+        "user": "Add battery feedback",
+        "reconfigure": "Change battery feedback"
+      },
+      "step": {
+        "user": {
+          "title": "Add battery feedback",
+          "data": {
+            "name": "Name",
+            "entity_id": "Power sensor",
+            "sign": "Sign of the sensor",
+            "phase": "Phase"
+          },
+          "data_description": {
+            "entity_id": "Sensor with the actual power of the battery. It is added to the grid power, so the meter shows what the battery does.",
+            "sign": "What a positive value of this sensor means.",
+            "phase": "Only asked for a three-phase house."
+          }
+        },
+        "reconfigure": {
+          "title": "Change battery feedback",
+          "data": {
+            "name": "Name",
+            "entity_id": "Power sensor",
+            "sign": "Sign of the sensor",
+            "phase": "Phase"
+          },
+          "data_description": {
+            "entity_id": "Sensor with the actual power of the battery. It is added to the grid power, so the meter shows what the battery does.",
+            "sign": "What a positive value of this sensor means.",
+            "phase": "Only asked for a three-phase house."
+          }
+        }
+      },
+      "abort": {
+        "reconfigure_successful": "Saved."
+      },
+      "error": {
+        "already_configured": "This sensor is already used for battery feedback."
+      }
+    }
+  },
+  "selector": {
+    "phases": {
+      "options": {
+        "1": "1 phase",
+        "3": "3 phases"
+      }
+    },
+    "phase": {
+      "options": {
+        "l1": "L1",
+        "l2": "L2",
+        "l3": "L3",
+        "all": "Spread over all phases"
+      }
+    },
+    "solar_mode": {
+      "options": {
+        "sun": "Follow the sun",
+        "manual": "Manual"
+      }
+    },
+    "battery_sign": {
+      "options": {
+        "charging": "Positive = charging",
+        "discharging": "Positive = discharging"
+      }
+    }
+  },
+  "entity": {
+    "number": {
+      "base_load": {
+        "name": "Base load"
+      },
+      "solar_manual_power": {
+        "name": "{name} power"
+      },
+      "solar_cloud_cover": {
+        "name": "{name} cloud cover"
+      }
+    },
+    "switch": {
+      "appliance": {
+        "name": "{name}"
+      }
+    },
+    "sensor": {
+      "consumption": {
+        "name": "Simulated consumption"
+      },
+      "solar": {
+        "name": "Simulated solar production"
+      },
+      "battery": {
+        "name": "Battery power"
+      },
+      "grid": {
+        "name": "Simulated grid power"
+      },
+      "grid_l1": {
+        "name": "Simulated grid power L1"
+      },
+      "grid_l2": {
+        "name": "Simulated grid power L2"
+      },
+      "grid_l3": {
+        "name": "Simulated grid power L3"
+      },
+      "solar_array": {
+        "name": "{name} production"
+      },
+      "meter_power": {
+        "name": "Meter power"
+      },
+      "meter_power_delivered": {
+        "name": "Meter power import"
+      },
+      "meter_power_generated": {
+        "name": "Meter power export"
+      },
+      "meter_power_l1": {
+        "name": "Meter power L1"
+      },
+      "meter_power_l2": {
+        "name": "Meter power L2"
+      },
+      "meter_power_l3": {
+        "name": "Meter power L3"
+      },
+      "meter_energy_delivered_t1": {
+        "name": "Meter import tariff 1"
+      },
+      "meter_energy_delivered_t2": {
+        "name": "Meter import tariff 2"
+      },
+      "meter_energy_generated_t1": {
+        "name": "Meter export tariff 1"
+      },
+      "meter_energy_generated_t2": {
+        "name": "Meter export tariff 2"
+      },
+      "meter_gas": {
+        "name": "Meter gas"
+      },
+      "meter_tariff": {
+        "name": "Meter tariff"
+      },
+      "meter_voltage_l1": {
+        "name": "Meter voltage L1"
+      },
+      "meter_voltage_l2": {
+        "name": "Meter voltage L2"
+      },
+      "meter_voltage_l3": {
+        "name": "Meter voltage L3"
+      },
+      "meter_current_l1": {
+        "name": "Meter current L1"
+      },
+      "meter_current_l2": {
+        "name": "Meter current L2"
+      },
+      "meter_current_l3": {
+        "name": "Meter current L3"
+      }
+    }
+  }
+}

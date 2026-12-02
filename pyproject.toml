@@ -1,0 +1,39 @@
+[project]
+name = "p1-house-simulator"
+version = "0.1.0"
+description = "Home Assistant custom integration that simulates a household on a Benefactus smart meter simulator"
+requires-python = ">=3.13"
+license = "MIT"
+
+[dependency-groups]
+dev = [
+    "pytest-homeassistant-custom-component",
+    "ruff",
+]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+
+[tool.ruff]
+target-version = "py313"
+
+[tool.ruff.lint]
+select = ["B", "C4", "D", "E", "F", "I", "N", "PL", "PT", "RUF", "SIM", "UP", "W"]
+ignore = [
+    "D203",    # conflicts with D211
+    "D213",    # conflicts with D212
+    "E501",    # line length is left to the formatter
+    "PLR0913", # entity constructors take what they need
+    "PLR0917", # same, positional
+    "PLR2004", # plain numbers are fine in tests and maths
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["D"]
+"scripts/*" = ["D"]
+
+[tool.ruff.lint.isort]
+force-sort-within-sections = true
+known-first-party = ["custom_components", "tests"]
+combine-as-imports = true
